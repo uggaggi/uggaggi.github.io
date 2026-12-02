@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>uggaggi · Portfolio</title>
+  <meta name="description" content="다람쥐 닮은 개발자 uggaggi의 포트폴리오. AI 비전 검사 프로그램을 모델부터 설치까지 만듭니다.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+  <style>
+    :root {
+      --bg: #fbf5ec;
+      --ink: #221a15;
+      --sub: #6f625a;
+      --accent: #e5581c;
+      --acorn: #7a4a25;
+      --line: #e6dccf;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif;
+      background: var(--bg); color: var(--ink); line-height: 1.7; word-break: keep-all;
+    }
+    a { color: inherit; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 28px; }
+
+    /* 상단 */
+    nav { position: sticky; top: 0; z-index: 10; background: rgba(251,245,236,.85); backdrop-filter: blur(10px); }
+    nav .wrap { display: flex; justify-content: space-between; align-items: center; height: 64px; }
+    nav .logo { font-weight: 800; font-size: 18px; text-decoration: none; letter-spacing: -0.02em; }
+    nav .logo span { color: var(--accent); }
+    nav .links a { margin-left: 28px; text-decoration: none; font-size: 15px; color: var(--sub); }
+    nav .links a:hover { color: var(--accent); }
+
+    /* 첫 화면 */
+    .hero .wrap { display: grid; grid-template-columns: 1.05fr 0.95fr; align-items: center; gap: 24px; min-height: calc(100vh - 64px); padding-top: 24px; padding-bottom: 48px; }
+    .hello { font-size: 15px; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
+    h1 { margin-top: 14px; font-size: clamp(38px, 5.4vw, 64px); line-height: 1.15; letter-spacing: -0.04em; font-weight: 800; }
+    h1 em { font-style: normal; color: var(--accent); }
+    .hero p { margin-top: 24px; font-size: 18px; color: var(--sub); max-width: 30em; }
+    .btns { margin-top: 36px; display: flex; gap: 12px; flex-wrap: wrap; }
+    .btn { display: inline-block; padding: 13px 24px; border-radius: 999px; font-weight: 700; font-size: 15px; text-decoration: none; border: 2px solid var(--ink); }
+    .btn.primary { background: var(--ink); color: var(--bg); }
+    .btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    #squirrel { position: relative; height: min(620px, 72vh); }
+    #squirrel canvas { width: 100%; height: 100%; display: block; cursor: pointer; opacity: 0; transition: opacity .8s ease; }
+    #squirrel.ready canvas { opacity: 1; }
+    #squirrel .fallback { display: none; font-size: 180px; text-align: center; padding-top: 80px; }
+    body.no-webgl #squirrel canvas { display: none; }
+    body.no-webgl #squirrel .fallback { display: block; }
+    .bubble {
+      position: absolute; top: 10%; left: 6%; background: #fff; border: 2px solid var(--ink);
+      border-radius: 18px; padding: 10px 18px; font-weight: 700; font-size: 16px;
+      box-shadow: 4px 4px 0 var(--ink); transition: transform .25s cubic-bezier(.3,1.6,.6,1), opacity .2s;
+      pointer-events: none;
+    }
+    .bubble::after { content: ""; position: absolute; right: 26px; bottom: -11px; width: 18px; height: 18px; background: #fff; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: rotate(45deg); }
+    .bubble.pop { transform: scale(1.12); }
+    .hint { position: absolute; bottom: 4%; right: 8%; font-size: 13px; color: var(--sub); }
+
+    /* 섹션 공통 */
+    section.block { padding: 120px 0; }
+    .label { font-size: 13px; font-weight: 800; letter-spacing: .16em; color: var(--accent); text-transform: uppercase; }
+    h2 { margin-top: 10px; font-size: clamp(28px, 3.6vw, 40px); letter-spacing: -0.03em; line-height: 1.25; }
+
+    /* 소개 */
+    .about { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; margin-top: 40px; }
+    .about p { font-size: 18px; color: #3b312b; }
+    .about p + p { margin-top: 18px; }
+    .facts { list-style: none; border-top: 2px solid var(--ink); }
+    .facts li { display: grid; grid-template-columns: 110px 1fr; padding: 16px 0; border-bottom: 1px solid var(--line); }
+    .facts b { font-size: 14px; color: var(--sub); font-weight: 600; padding-top: 2px; }
+
+    /* 프로젝트 */
+    .featured { display: grid; grid-template-columns: 1.25fr 1fr; gap: 44px; align-items: center; margin-top: 48px; }
+    .featured .shot { display: block; border-radius: 16px; overflow: hidden; border: 2px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); transition: transform .25s, box-shadow .25s; }
+    .featured .shot:hover { transform: translate(-3px,-3px); box-shadow: 11px 11px 0 var(--accent); }
+    .featured img { display: block; width: 100%; height: auto; }
+    .tag { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--accent); }
+    .featured h3 { margin-top: 8px; font-size: 28px; letter-spacing: -0.02em; }
+    .featured p { margin-top: 12px; color: #3b312b; font-size: 17px; }
+    .stack { margin-top: 14px; font-size: 14px; color: var(--sub); }
+    .more { display: inline-block; margin-top: 20px; font-weight: 700; text-decoration: none; border-bottom: 2px solid var(--accent); }
+    .more:hover { color: var(--accent); }
+
+    .plist { list-style: none; margin-top: 72px; border-top: 2px solid var(--ink); }
+    .plist li { display: grid; grid-template-columns: 64px 1fr 260px; gap: 20px; padding: 28px 0; border-bottom: 1px solid var(--line); transition: background .2s; }
+    .plist li:hover { background: #f5ecdf; }
+    .plist .no { font-size: 15px; font-weight: 800; color: var(--accent); padding-top: 6px; }
+    .plist h3 { font-size: 21px; letter-spacing: -0.02em; }
+    .plist p { margin-top: 6px; color: #3b312b; }
+    .plist .stack { margin-top: 6px; text-align: right; }
+
+    /* 기술 */
+    .skills { margin-top: 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 36px 28px; }
+    .skills h4 { font-size: 15px; padding-bottom: 10px; border-bottom: 2px solid var(--ink); }
+    .skills ul { list-style: none; margin-top: 12px; }
+    .skills li { padding: 3px 0; color: #3b312b; }
+
+    /* 연락 */
+    .contact { text-align: center; padding: 140px 0 100px; }
+    .contact h2 { font-size: clamp(32px, 4.6vw, 52px); }
+    .contact p { margin-top: 14px; color: var(--sub); font-size: 18px; }
+    .contact .btns { justify-content: center; }
+    footer { text-align: center; padding: 0 0 40px; font-size: 13px; color: var(--sub); }
+
+    @media (max-width: 860px) {
+      nav .links a { margin-left: 18px; }
+      .hero .wrap { grid-template-columns: 1fr; min-height: auto; }
+      #squirrel { order: -1; height: 360px; }
+      .about, .featured { grid-template-columns: 1fr; gap: 36px; }
+      .plist li { grid-template-columns: 44px 1fr; }
+      .plist .stack { grid-column: 2; text-align: left; margin-top: 0; }
+      section.block { padding: 80px 0; }
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="wrap">
+      <a class="logo" href="#">uggaggi<span>.</span></a>
+      <div class="links"><a href="#about">About</a><a href="#projects">Projects</a><a href="#contact">Contact</a><a href="./" style="color:var(--accent);font-weight:700">3D 세상 →</a></div>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="wrap">
+      <div>
+        <div class="hello">PORTFOLIO 2026</div>
+        <h1>안녕하세요,<br>다람쥐 닮은 개발자<br><em>uggaggi</em>예요.</h1>
+        <p>카메라로 찍은 사진에서 불량을 찾아내는 AI 검사 프로그램을 주로 만들어요. 모델부터 서버, 화면, 현장 설치까지 혼자서 끝까지 만드는 걸 좋아해요.</p>
+        <div class="btns">
+          <a class="btn primary" href="#projects">작업 보기</a>
+          <a class="btn" href="https://github.com/uggaggi">GitHub</a>
+        </div>
+      </div>
+      <div id="squirrel">
+        <div class="bubble" id="bubble">안녕하세요! 👋</div>
+        <canvas></canvas>
+        <div class="fallback">🐿️</div>
+        <div class="hint">클릭해 보세요</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="block" id="about">
+    <div class="wrap">
+      <div class="label">About</div>
+      <h2>모델만 만들고 끝내지 않는 개발자</h2>
+      <div class="about">
+        <div>
+          <p>회사에서 혼자 개발을 맡고 있어요. 공장에서 찍은 사진을 보고 합격 · 불합격을 가르는 AI 검사 프로그램이 주 분야예요.</p>
+          <p>모델이 잘 나와도 공장에서 못 쓰면 소용없더라고요. 그래서 모델을 돌리는 서버, 작업자가 보는 화면, 인터넷 없는 현장에 설치하는 일까지 직접 해요. 같은 일을 두 번 하게 되면 도구로 만들어 없애는 편이에요.</p>
+        </div>
+        <ul class="facts">
+          <li><b>주 분야</b><span>AI 비전 검사 (제조 품질검사)</span></li>
+          <li><b>하는 일</b><span>기획 · 모델 · 서버 · 화면 · 설치까지 1인 개발</span></li>
+          <li><b>주 언어</b><span>Python, TypeScript, C#</span></li>
+          <li><b>요즘 관심</b><span>여러 모델을 한 규격으로 묶어 서버로 운영하기, 3D 웹</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="projects" style="padding-top: 40px;">
+    <div class="wrap">
+      <div class="label">Projects</div>
+      <h2>만들어 온 것들</h2>
+
+      <div class="featured">
+        <a class="shot" href="demo/inspection-line/"><img src="images/inspection-line.png" alt="3D 검사 라인 데모 화면" width="1280" height="760"></a>
+        <div>
+          <div class="tag">3D WEB · 바로 체험</div>
+          <h3>3D 검사 라인</h3>
+          <p>제가 하는 일을 한 장면으로 보여 주는 three.js 데모예요. 부품이 스캐너를 지나면 OK · NG 판정이 뜨고, 기기 성능에 맞춰 화질이 자동으로 조절돼요.</p>
+          <div class="stack">three.js · WebGL · JavaScript</div>
+          <a class="more" href="demo/inspection-line/">데모 열기 →</a>
+        </div>
+      </div>
+
+      <ol class="plist">
+        <li>
+          <div class="no">01</div>
+          <div><h3>재단품 도면 비교 검사 앱</h3><p>작업대 카메라로 찍은 재단품을 DXF 도면과 겹쳐 비교해 합격 · 불합격을 판정해요. 인터넷 없이 현장 PC에서 도는 설치형이에요.</p></div>
+          <div class="stack">Python · FastAPI · OpenCV<br>SQLite · React · TypeScript</div>
+        </li>
+        <li>
+          <div class="no">02</div>
+          <div><h3>방사선 투과검사(RT) 이미지 판정 플랫폼</h3><p>RT 이미지를 AI로 판정하는 웹 시스템이에요. 감시 폴더에 들어온 이미지를 자동으로 추론하고, 모델마다 따로 추론 서비스를 돌려요.</p></div>
+          <div class="stack">PyTorch · YOLO · FastAPI<br>Docker Compose · React</div>
+        </li>
+        <li>
+          <div class="no">03</div>
+          <div><h3>3D 프린팅 단면 결함 비교</h3><p>도면 단면 이미지와 실제 스캔 단면을 자동으로 맞춰 겹친 뒤 어긋난 결함 부위를 표시해요.</p></div>
+          <div class="stack">Python · OpenCV<br>React · Vite</div>
+        </li>
+        <li>
+          <div class="no">04</div>
+          <div><h3>AI 이미지 분석 웹 서비스</h3><p>웹에 이미지를 올리면 서버의 AI 모델이 분석해 결과를 보여 줘요. 모델 컨테이너는 필요할 때만 켜지고 꺼져요.</p></div>
+          <div class="stack">FastAPI · SQLAlchemy<br>Docker Compose · React</div>
+        </li>
+        <li>
+          <div class="no">05</div>
+          <div><h3>모델 → 추론 서버 자동 생성 도구</h3><p>ML 프로젝트 폴더를 분석해 표준 추론 서버와 Docker 이미지를 자동으로 만들어요. 모델마다 서버를 손으로 짜던 일을 없앴어요.</p></div>
+          <div class="stack">Python · FastAPI · Docker</div>
+        </li>
+        <li>
+          <div class="no">06</div>
+          <div><h3>화면 인식 자동화 매크로</h3><p>클릭을 녹화해 두고, 화면의 이미지 · 글자(OCR) 변화나 시간 간격을 신호로 자동 재생하는 Windows 프로그램이에요.</p></div>
+          <div class="stack">C# · .NET · OCR</div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block" style="padding-top: 40px;">
+    <div class="wrap">
+      <div class="label">Skills</div>
+      <h2>쓰는 도구</h2>
+      <div class="skills">
+        <div><h4>Vision · AI</h4><ul><li>PyTorch</li><li>Ultralytics YOLO</li><li>OpenCV</li><li>이미지 정합 · DXF 처리</li></ul></div>
+        <div><h4>Backend</h4><ul><li>Python · FastAPI</li><li>SQLAlchemy · Alembic</li><li>SQLite</li></ul></div>
+        <div><h4>Frontend</h4><ul><li>React · TypeScript</li><li>Vite</li><li>three.js</li></ul></div>
+        <div><h4>Infra · Desktop</h4><ul><li>Docker · Compose</li><li>uv · Git</li><li>C# · .NET</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="contact" id="contact">
+    <div class="wrap">
+      <h2>도토리 하나 들고<br>놀러 오세요 🌰</h2>
+      <p>궁금한 게 있으면 편하게 연락 주세요.</p>
+      <div class="btns"><a class="btn primary" href="https://github.com/uggaggi">GitHub @uggaggi</a></div>
+    </div>
+  </section>
+  <footer>© 2026 uggaggi</footer>
+
+  <script type="module">
+    const box = document.getElementById('squirrel');
+    const bubble = document.getElementById('bubble');
+    const fallback = () => document.body.classList.add('no-webgl');
+
+    async function main() {
+      let THREE;
+      try { THREE = await import('three'); } catch (e) { return fallback(); }
+      const canvas = box.querySelector('canvas');
+      let renderer;
+      try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { return fallback(); }
+      renderer.setClearColor(0x000000, 0);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      let dpr = Math.min(devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(dpr);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+      camera.position.set(0, 1.9, 9.2);
+      camera.lookAt(0, 1.72, 0);
+
+      scene.add(new THREE.HemisphereLight(0xfff3e2, 0xc99a6e, 1.5));
+      const key = new THREE.DirectionalLight(0xffffff, 2.3); key.position.set(3, 5, 5); scene.add(key);
+      const rim = new THREE.DirectionalLight(0xffc896, 2.0); rim.position.set(-4, 3, -4); scene.add(rim);
+
+      const M = (c, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+      const fur = M(0xd46a2a), furDark = M(0xb5561c), furTip = M(0xe8904c), cream = M(0xf7e4c6);
+      const pink = M(0xf09a92), nose = M(0x2b1a12, 0.35), eyeM = M(0x120a06, 0.12), whiteM = M(0xffffff, 0.3);
+      const acornM = M(0xb26b2e, 0.45), capM = M(0x6b4322, 0.95);
+      const ball = (r, mat, seg = 40) => new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75)), mat);
+      const put = (o, x, y, z, parent) => { o.position.set(x, y, z); parent.add(o); return o; };
+
+      const sq = new THREE.Group();
+      sq.rotation.y = -0.42;
+      scene.add(sq);
+
+      // 몸
+      const bodyG = new THREE.Group(); sq.add(bodyG);
+      put(ball(1, fur), 0, 1.05, 0, bodyG).scale.set(0.85, 1.0, 0.78);
+      put(ball(1, cream), 0, 0.98, 0.4, bodyG).scale.set(0.58, 0.72, 0.42);
+      for (const s of [-1, 1]) {
+        put(ball(0.42, fur), s * 0.5, 0.52, 0.12, bodyG);
+        put(ball(0.2, fur), s * 0.38, 0.12, 0.48, bodyG).scale.set(1.1, 0.55, 1.6);
+      }
+
+      // 팔과 도토리
+      const up = new THREE.Vector3(0, 1, 0);
+      function limb(a, b, r, mat, parent) {
+        const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+        const d = B.clone().sub(A); const len = d.length();
+        const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 8, 16), mat);
+        m.position.copy(A).add(B).multiplyScalar(0.5);
+        m.quaternion.setFromUnitVectors(up, d.normalize());
+        parent.add(m); return m;
+      }
+      const hands = new THREE.Group(); bodyG.add(hands);
+      for (const s of [-1, 1]) {
+        limb([s * 0.52, 1.62, 0.32], [s * 0.2, 1.42, 0.78], 0.11, fur, hands);
+        put(ball(0.12, cream), s * 0.17, 1.42, 0.82, hands);
+      }
+      const acorn = new THREE.Group();
+      put(ball(0.2, acornM), 0, -0.04, 0, acorn).scale.set(1, 1.25, 1);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.23, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), capM);
+      put(cap, 0, 0.1, 0, acorn).scale.set(1, 0.6, 1);
+      put(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.13, 10), capM), 0, 0.26, 0, acorn);
+      put(acorn, 0, 1.55, 0.9, hands);
+
+      // 머리
+      const head = new THREE.Group(); head.position.set(0, 2.15, 0.05); bodyG.add(head);
+      put(ball(0.72, fur, 48), 0, 0, 0, head).scale.set(1.08, 0.95, 0.98);
+      const cheeks = [];
+      for (const s of [-1, 1]) {
+        const c = put(ball(0.32, cream), s * 0.36, -0.2, 0.45, head); c.scale.set(1, 0.85, 0.9); cheeks.push(c);
+        put(ball(0.08, pink), s * 0.5, -0.09, 0.64, head).scale.set(1, 0.6, 0.35);
+      }
+      put(ball(0.2, cream), 0, -0.12, 0.66, head);
+      put(ball(0.075, nose), 0, -0.02, 0.86, head).scale.set(1.3, 0.9, 1);
+      for (const s of [-1, 1]) put(new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.09, 0.02), whiteM), s * 0.032, -0.31, 0.75, head);
+      const eyes = [];
+      for (const s of [-1, 1]) {
+        const e = new THREE.Group(); e.position.set(s * 0.27, 0.1, 0.6); head.add(e);
+        put(ball(0.115, eyeM), 0, 0, 0, e).scale.set(1, 1.15, 0.8);
+        put(ball(0.036, whiteM, 16), 0.035, 0.05, 0.085, e);
+        eyes.push(e);
+      }
+      const ears = [];
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Group(); ear.position.set(s * 0.42, 0.52, -0.05); ear.rotation.set(-0.1, 0, -s * 0.25); head.add(ear);
+        put(new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.45, 24), fur), 0, 0.2, 0, ear);
+        put(new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 20), pink), 0, 0.16, 0.07, ear);
+        put(new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 12), furDark), 0, 0.5, 0, ear);
+        ears.push(ear);
+      }
+
+      // 꼬리 (공을 곡선 따라 이어 붙여 복슬복슬하게)
+      const tail = new THREE.Group(); tail.position.set(0, 0.6, -0.6); sq.add(tail);
+      const curve = new THREE.CatmullRomCurve3([[0, 0, 0], [0.25, 0.5, -0.55], [0.55, 1.4, -0.85], [0.6, 2.3, -0.7], [0.45, 2.85, -0.25], [0.25, 2.75, 0.15]].map(p => new THREE.Vector3(...p)));
+      const N = 18;
+      for (let i = 0; i < N; i++) {
+        const u = i / (N - 1);
+        const r = 0.32 + 0.3 * Math.sin(Math.PI * u);
+        put(ball(r, i > N - 4 ? furTip : (i % 2 ? fur : furDark), 28), ...curve.getPoint(u).toArray(), tail);
+      }
+
+      // 바닥 그림자
+      const sc = document.createElement('canvas'); sc.width = sc.height = 128;
+      const g = sc.getContext('2d'); const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grd.addColorStop(0, 'rgba(122,74,37,0.45)'); grd.addColorStop(1, 'rgba(122,74,37,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+      const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
+      shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.005; scene.add(shadow);
+
+      // ---------- 크기 ----------
+      function resize() {
+        const w = box.clientWidth, h = box.clientHeight;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.fov = w / h < 0.8 ? 36 : 30;
+        camera.updateProjectionMatrix();
+      }
+      new ResizeObserver(resize).observe(box);
+      resize();
+
+      // ---------- 반응 ----------
+      let mx = 0, my = 0;
+      addEventListener('pointermove', e => {
+        const r = box.getBoundingClientRect();
+        mx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (innerWidth / 2)));
+        my = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height * 0.35)) / (innerHeight / 2)));
+      });
+      const lines = ['안녕하세요! 👋', '도토리는 제 거예요 🌰', '버그 잡는 중…', '모델 학습 중… 🐿️', '설치는 현장에서!', 'OK 판정 받았어요 ✅', '스크롤해서 작업도 봐 주세요'];
+      let li = 0, hop = -1, nibble = 0;
+      canvas.addEventListener('click', () => {
+        li = (li + 1) % lines.length;
+        bubble.textContent = lines[li];
+        bubble.classList.add('pop'); setTimeout(() => bubble.classList.remove('pop'), 180);
+        hop = 0; nibble = 1;
+      });
+
+      let visible = true;
+      new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(box);
+
+      // ---------- 루프 ----------
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const clock = new THREE.Clock();
+      let t = 0, nextBlink = 2, blink = -1, nextTwitch = 3, twitch = -1, first = true;
+      let frames = 0, acc = 0;
+      function frame() {
+        requestAnimationFrame(frame);
+        if (!visible) { clock.getDelta(); return; }
+        const dt = Math.min(clock.getDelta(), 0.05);
+        t += reduced ? 0 : dt;
+
+        bodyG.scale.y = 1 + Math.sin(t * 2.2) * 0.012;
+        tail.rotation.z = Math.sin(t * 1.5) * 0.09;
+        tail.rotation.x = Math.sin(t * 1.1) * 0.05;
+
+        // 고개는 마우스 쪽으로
+        head.rotation.y += (mx * 0.75 + 0.15 - head.rotation.y) * Math.min(1, dt * 6);
+        head.rotation.x += (my * 0.35 - head.rotation.x) * Math.min(1, dt * 6);
+        head.rotation.z = Math.sin(t * 1.3) * 0.03;
+
+        // 눈 깜빡
+        if (t > nextBlink && blink < 0) blink = 0;
+        if (blink >= 0) { blink += dt; const s = blink < 0.08 ? 1 - blink / 0.08 : Math.min(1, (blink - 0.08) / 0.08); eyes.forEach(e => e.scale.y = Math.max(0.08, s)); if (blink > 0.16) { blink = -1; nextBlink = t + 2 + Math.random() * 3; } }
+
+        // 귀 쫑긋
+        if (t > nextTwitch && twitch < 0) twitch = 0;
+        if (twitch >= 0) { twitch += dt; const a = Math.sin(twitch * 30) * 0.15 * (1 - twitch / 0.3); ears[1].rotation.x = -0.1 + a; if (twitch > 0.3) { twitch = -1; ears[1].rotation.x = -0.1; nextTwitch = t + 3 + Math.random() * 4; } }
+
+        // 클릭: 점프하고 도토리 냠
+        if (hop >= 0) { hop += dt; const p = hop / 0.55; sq.position.y = p < 1 ? Math.sin(p * Math.PI) * 0.6 : 0; shadow.scale.setScalar(1 - (p < 1 ? Math.sin(p * Math.PI) * 0.3 : 0)); if (p >= 1) hop = -1; }
+        if (nibble > 0) { nibble = Math.max(0, nibble - dt * 1.2); const k = Math.sin(nibble * Math.PI); hands.position.set(0, k * 0.28, -k * 0.05); cheeks.forEach(c => c.scale.set(1 + k * 0.15, 0.85 + k * 0.1, 0.9)); }
+
+        renderer.render(scene, camera);
+        if (first) { first = false; box.classList.add('ready'); }
+
+        frames++; acc += dt;
+        if (acc > 1) { if (frames / acc < 40 && dpr > 1) { dpr = Math.max(1, dpr - 0.5); renderer.setPixelRatio(dpr); resize(); } frames = 0; acc = 0; }
+      }
+      requestAnimationFrame(frame);
+    }
+    main().catch(fallback);
+  </script>
+</body>
+</html>

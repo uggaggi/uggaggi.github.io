@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D 검사 라인 · uggaggi</title>
+  <meta name="description" content="산업용 AI 비전 검사 시스템을 모델부터 배포까지 만드는 풀스택 개발자">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --ink: #eceef1;
+      --muted: #8d949d;
+      --accent: #ff4b1f;
+      --ok: #35e07a;
+      --line: rgba(255,255,255,0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: var(--bg); }
+    body {
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+      color: var(--ink);
+      line-height: 1.65;
+      word-break: keep-all;
+    }
+
+    /* 3D 배경 */
+    #scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; }
+    #shade {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: linear-gradient(0deg, rgba(11,13,16,.92) 0%, rgba(11,13,16,0) 45%);
+    }
+    .demo { position: fixed; left: clamp(24px, 5vw, 72px); bottom: 48px; max-width: 480px; margin: 0; padding: 0; }
+    .demo h1 { font-size: clamp(32px, 4.4vw, 48px); margin: 10px 0 0; }
+    .demo p { margin-top: 12px; color: #c2c7ce; }
+    .demo .back { font-size: 14px; color: var(--muted); text-decoration: none; }
+    .demo .back:hover { color: var(--accent); }
+    body.no-webgl #scene, body.no-webgl #hud { display: none; }
+    body.no-webgl #shade { background: radial-gradient(ellipse at 80% 20%, #2a1610 0%, var(--bg) 60%); }
+
+    #loader {
+      position: fixed; inset: 0; z-index: 10; background: var(--bg);
+      display: grid; place-items: center; font-size: 12px; letter-spacing: .3em; color: var(--muted);
+      transition: opacity .8s ease;
+    }
+    #loader.done { opacity: 0; pointer-events: none; }
+
+    #hud {
+      position: fixed; top: 20px; right: 24px; z-index: 3;
+      font: 600 12px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .08em;
+      color: var(--muted); display: flex; gap: 18px; align-items: center;
+    }
+    #hud .live { color: var(--accent); }
+    #hud .live::before { content: "●"; margin-right: 6px; animation: blink 1.2s infinite; }
+    #hud b { color: var(--ink); font-weight: 700; }
+    #hud .ok b { color: var(--ok); }
+    #hud .ng b { color: var(--accent); }
+    @keyframes blink { 50% { opacity: .2; } }
+    @media (max-width: 560px) { #hud .q { display: none; } #hud { gap: 12px; right: 16px; } }
+
+    /* 본문 */
+    main { position: relative; z-index: 2; max-width: 620px; margin-left: clamp(24px, 7vw, 120px); padding-right: 24px; }
+    section { padding: 16vh 0; }
+    .hero { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 0; }
+    .kicker { font-size: 14px; color: var(--muted); letter-spacing: .04em; }
+    h1 { margin-top: 14px; font-size: clamp(36px, 6vw, 64px); line-height: 1.1; letter-spacing: -0.035em; }
+    h1 span { color: var(--accent); }
+    .hero p { margin-top: 26px; font-size: 18px; color: #c8ccd2; max-width: 34em; }
+    .scroll { margin-top: 56px; font-size: 12px; letter-spacing: .3em; color: var(--muted); }
+
+    h2 { font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); margin-bottom: 26px; }
+
+    .flow { counter-reset: step; }
+    .flow li { list-style: none; display: grid; grid-template-columns: 52px 1fr; padding: 20px 0; border-top: 1px solid var(--line); }
+    .flow li:last-child { border-bottom: 1px solid var(--line); }
+    .flow li::before { counter-increment: step; content: counter(step, decimal-leading-zero); font-weight: 700; color: var(--accent); font-size: 15px; padding-top: 3px; }
+    .flow b { font-size: 19px; display: block; }
+    .flow span { color: #b5bbc3; }
+
+    .project { padding: 26px 0; border-top: 1px solid var(--line); }
+    .project:last-child { border-bottom: 1px solid var(--line); }
+    .project .tag { font: 700 11px/1 ui-monospace, Consolas, monospace; letter-spacing: .12em; color: var(--accent); }
+    .project h3 { margin-top: 8px; font-size: 21px; letter-spacing: -0.01em; }
+    .project p { margin-top: 8px; color: #c2c7ce; }
+    .project .stack { margin-top: 10px; font-size: 14px; color: var(--muted); }
+
+    .skills { display: grid; grid-template-columns: 130px 1fr; row-gap: 14px; }
+    .skills dt { font-weight: 700; }
+    .skills dd { color: #c2c7ce; }
+    @media (max-width: 560px) { .skills { grid-template-columns: 1fr; row-gap: 2px; } .skills dd { margin-bottom: 12px; } }
+
+    a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 5px; }
+    a:hover { color: var(--accent); }
+    .contact a { font-size: 22px; margin-right: 24px; }
+    footer { padding: 0 0 48px; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="shade"></div>
+  <div id="loader">LOADING SCENE</div>
+  <div id="hud">
+    <span class="live">LIVE</span>
+    <span>INSPECTED <b id="c-all">0</b></span>
+    <span class="ok">OK <b id="c-ok">0</b></span>
+    <span class="ng">NG <b id="c-ng">0</b></span>
+    <span class="q">GPU <b id="c-q">AUTO</b></span>
+  </div>
+
+  <main class="demo">
+    <a class="back" href="../../">← uggaggi 포트폴리오</a>
+    <h1>3D 검사 라인</h1>
+    <p>부품이 스캐너를 지나면 AI 판정처럼 OK · NG를 표시하는 three.js 데모예요. 3D 파일 없이 코드로만 그렸고, 기기 성능에 맞춰 화질을 자동으로 조절해요. 마우스를 움직여 보세요.</p>
+  </main>
+
+  <script type="module">
+    const loader = document.getElementById('loader');
+    function fallback() {
+      document.body.classList.add('no-webgl');
+      loader.classList.add('done');
+    }
+
+    async function main() {
+      let THREE, RoomEnvironment;
+      try {
+        THREE = await import('three');
+        ({ RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js'));
+      } catch (e) { return fallback(); }
+
+      const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // ---------- 렌더러 ----------
+      const canvas = document.getElementById('scene');
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' });
+      } catch (e) { return fallback(); }
+      const BG = 0x0b0d10;
+      renderer.setClearColor(BG);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.shadowMap.enabled = !mobile;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      const maxDpr = mobile ? 1.5 : 2;
+      let dpr = Math.min(devicePixelRatio || 1, maxDpr);
+      renderer.setPixelRatio(dpr);
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.Fog(BG, 16, 42);
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.35;
+
+      const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+
+      // ---------- 조명 ----------
+      scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1410, 0.6));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+      sun.position.set(6, 12, 5);
+      sun.castShadow = !mobile;
+      sun.shadow.mapSize.set(1024, 1024);
+      Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 8, bottom: -8, near: 1, far: 30 });
+      scene.add(sun);
+      const scanLight = new THREE.PointLight(0xff4b1f, 0, 6, 1.6);
+      scanLight.position.set(0, 2.2, 0);
+      scene.add(scanLight);
+
+      const ACCENT = 0xff4b1f, OK = 0x35e07a;
+      const BELT_Y = 1.0;
+      const L = 44;
+
+      // ---------- 바닥 ----------
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120),
+        new THREE.MeshStandardMaterial({ color: 0x0e1115, roughness: 0.95 }));
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+      const grid = new THREE.GridHelper(120, 60, 0x262b32, 0x171b20);
+      grid.position.y = 0.002;
+      scene.add(grid);
+
+      // ---------- 컨베이어 ----------
+      const steel = new THREE.MeshStandardMaterial({ color: 0x8a929c, metalness: 0.85, roughness: 0.32 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x1b1f25, metalness: 0.3, roughness: 0.7 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(L, 0.4, 2.6), dark);
+      body.position.y = BELT_Y - 0.2;
+      body.castShadow = body.receiveShadow = true;
+      scene.add(body);
+
+      const beltCanvas = document.createElement('canvas');
+      beltCanvas.width = 128; beltCanvas.height = 16;
+      const bc = beltCanvas.getContext('2d');
+      bc.fillStyle = '#23272e'; bc.fillRect(0, 0, 128, 16);
+      bc.fillStyle = '#2f343c'; bc.fillRect(0, 0, 10, 16);
+      const beltTex = new THREE.CanvasTexture(beltCanvas);
+      beltTex.wrapS = beltTex.wrapT = THREE.RepeatWrapping;
+      beltTex.repeat.set(L / 2, 1);
+      beltTex.colorSpace = THREE.SRGBColorSpace;
+      const belt = new THREE.Mesh(new THREE.PlaneGeometry(L, 2.2),
+        new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.9 }));
+      belt.rotation.x = -Math.PI / 2;
+      belt.position.y = BELT_Y + 0.002;
+      belt.receiveShadow = true;
+      scene.add(belt);
+
+      for (const z of [-1.25, 1.25]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(L, 0.12, 0.12), steel);
+        rail.position.set(0, BELT_Y + 0.08, z);
+        rail.castShadow = true;
+        scene.add(rail);
+      }
+      const legCount = Math.floor(L / 4);
+      const legs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, BELT_Y - 0.4, 0.16), steel, legCount * 2);
+      const m4 = new THREE.Matrix4();
+      for (let i = 0; i < legCount; i++) {
+        const x = -L / 2 + 2 + i * 4;
+        legs.setMatrixAt(i * 2, m4.makeTranslation(x, (BELT_Y - 0.4) / 2, -1.1));
+        legs.setMatrixAt(i * 2 + 1, m4.makeTranslation(x, (BELT_Y - 0.4) / 2, 1.1));
+      }
+      legs.castShadow = true;
+      scene.add(legs);
+
+      // ---------- 스캐너 게이트 ----------
+      const gantry = new THREE.Group();
+      for (const z of [-1.75, 1.75]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.3, 0.24), dark);
+        post.position.set(0, 1.65, z);
+        post.castShadow = true;
+        gantry.add(post);
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.3, 3.8), dark);
+      beam.position.y = 3.3;
+      gantry.add(beam);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.52), new THREE.MeshStandardMaterial({ color: 0x111418, metalness: 0.6, roughness: 0.4 }));
+      head.position.y = 2.96;
+      gantry.add(head);
+      const lensRing = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.025, 12, 40),
+        new THREE.MeshBasicMaterial({ color: ACCENT }));
+      lensRing.rotation.x = Math.PI / 2;
+      lensRing.position.y = 2.74;
+      gantry.add(lensRing);
+
+      const laserGeo = new THREE.BufferGeometry();
+      laserGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 2.72, 0, 0, BELT_Y, -1.1, 0, BELT_Y, 1.1], 3));
+      const laserMat = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      gantry.add(new THREE.Mesh(laserGeo, laserMat));
+      const laserLine = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 2.2), new THREE.MeshBasicMaterial({ color: ACCENT }));
+      laserLine.position.y = BELT_Y + 0.01;
+      gantry.add(laserLine);
+      gantry.traverse(o => { if (o.isMesh && o.material !== laserMat) o.castShadow = true; });
+      scene.add(gantry);
+
+      // ---------- 부품 모양 ----------
+      const extrude = (shape) => {
+        const g = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 28 });
+        g.rotateX(-Math.PI / 2);
+        g.center();
+        g.computeBoundingBox();
+        const s = new THREE.Vector3(); g.boundingBox.getSize(s);
+        g.translate(0, s.y / 2, 0);
+        return { geo: g, size: s };
+      };
+      const hole = (x, y, r) => { const p = new THREE.Path(); p.absarc(x, y, r, 0, Math.PI * 2, true); return p; };
+
+      const plate = new THREE.Shape();
+      { const w = 1.3, d = 0.9, r = 0.1, x = -w / 2, y = -d / 2;
+        plate.moveTo(x + r, y); plate.lineTo(x + w - r, y); plate.quadraticCurveTo(x + w, y, x + w, y + r);
+        plate.lineTo(x + w, y + d - r); plate.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
+        plate.lineTo(x + r, y + d); plate.quadraticCurveTo(x, y + d, x, y + d - r);
+        plate.lineTo(x, y + r); plate.quadraticCurveTo(x, y, x + r, y);
+        plate.holes.push(hole(-0.38, 0, 0.13), hole(0.38, 0, 0.13)); }
+
+      const gear = new THREE.Shape();
+      { const teeth = 14, n = teeth * 4, r = 0.55, depth = 0.09;
+        for (let i = 0; i <= n; i++) {
+          const a = i / n * Math.PI * 2, rr = (i % 4 < 2) ? r : r - depth;
+          i ? gear.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : gear.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        gear.holes.push(hole(0, 0, 0.17)); }
+
+      const flange = new THREE.Shape();
+      flange.absarc(0, 0, 0.5, 0, Math.PI * 2, false);
+      flange.holes.push(hole(0, 0, 0.2));
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; flange.holes.push(hole(Math.cos(a) * 0.36, Math.sin(a) * 0.36, 0.05)); }
+
+      const kinds = [extrude(plate), extrude(gear), extrude(flange)];
+      const defects = ['scratch', 'dent', 'burr', 'crack'];
+
+      // ---------- 부품 ----------
+      const partMat = new THREE.MeshStandardMaterial({ color: 0xc4cad3, metalness: 0.8, roughness: 0.3 });
+      const boxEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+      const okLineMat = new THREE.LineBasicMaterial({ color: OK });
+      const ngLineMat = new THREE.LineBasicMaterial({ color: ACCENT });
+      const spotMat = new THREE.MeshBasicMaterial({ color: 0x2a1a14 });
+      const ringMat = new THREE.MeshBasicMaterial({ color: ACCENT, side: THREE.DoubleSide, depthTest: false });
+
+      function makeLabel() {
+        const c = document.createElement('canvas'); c.width = 384; c.height = 96;
+        const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+        const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+        spr.renderOrder = 10;
+        return { c, ctx: c.getContext('2d'), tex, spr };
+      }
+      function drawLabel(lb, ok, text) {
+        const { ctx } = lb;
+        ctx.clearRect(0, 0, 384, 96);
+        ctx.fillStyle = ok ? '#35e07a' : '#ff4b1f';
+        ctx.beginPath(); ctx.roundRect(4, 14, 376, 68, 10); ctx.fill();
+        ctx.fillStyle = '#0b0d10';
+        ctx.font = '700 40px ui-monospace, Consolas, monospace';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 22, 50);
+        lb.tex.needsUpdate = true;
+      }
+
+      const count = mobile ? 9 : 14;
+      const gap = L / count;
+      const parts = [];
+      for (let i = 0; i < count; i++) {
+        const g = new THREE.Group();
+        const mesh = new THREE.Mesh(kinds[0].geo, partMat);
+        mesh.castShadow = true;
+        g.add(mesh);
+        const outline = new THREE.LineSegments(boxEdges, okLineMat);
+        g.add(outline);
+        const spot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 16), spotMat);
+        spot.rotation.x = -Math.PI / 2;
+        g.add(spot);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 32), ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.renderOrder = 9;
+        g.add(ring);
+        const label = makeLabel();
+        g.add(label.spr);
+        scene.add(g);
+        const p = { g, mesh, outline, spot, ring, label, size: null, ng: false, state: 0, pop: 0 };
+        reset(p, -L / 2 + 1 + i * gap);
+        parts.push(p);
+      }
+
+      function reset(p, x) {
+        const k = kinds[Math.floor(Math.random() * kinds.length)];
+        p.mesh.geometry = k.geo;
+        p.size = k.size;
+        p.ng = Math.random() < 0.24;
+        p.state = 0;
+        p.g.position.set(x, BELT_Y, (Math.random() - 0.5) * 0.5);
+        p.g.rotation.y = (Math.random() - 0.5) * 0.8;
+        p.outline.scale.set(k.size.x + 0.16, k.size.y + 0.16, k.size.z + 0.16);
+        p.outline.position.y = k.size.y / 2;
+        p.outline.visible = false;
+        const sx = (Math.random() - 0.5) * k.size.x * 0.5, sz = (Math.random() - 0.5) * k.size.z * 0.5;
+        p.spot.position.set(sx, k.size.y + 0.003, sz);
+        p.ring.position.set(sx, k.size.y + 0.006, sz);
+        p.spot.visible = p.ng;
+        p.ring.visible = false;
+        p.label.spr.visible = false;
+        p.label.spr.position.set(0, k.size.y + 0.7, 0);
+      }
+
+      // ---------- 카운터 ----------
+      const el = id => document.getElementById(id);
+      let nAll = 0, nOk = 0, nNg = 0;
+      function judge(p) {
+        p.state = 1;
+        p.pop = 0;
+        p.outline.material = p.ng ? ngLineMat : okLineMat;
+        p.outline.visible = true;
+        p.ring.visible = p.ng;
+        p.label.spr.visible = true;
+        const conf = (0.9 + Math.random() * 0.09).toFixed(2);
+        drawLabel(p.label, !p.ng, p.ng ? `NG ${defects[Math.floor(Math.random() * defects.length)]} ${conf}` : `OK ${conf}`);
+        nAll++; p.ng ? nNg++ : nOk++;
+        el('c-all').textContent = nAll; el('c-ok').textContent = nOk; el('c-ng').textContent = nNg;
+        flash = p.ng ? 1 : 0.5;
+      }
+
+      // ---------- 카메라 (스크롤) ----------
+      const keys = [
+        { p: 0.00, pos: [7.5, 5.0, 10.5], look: [0, 1.4, 0] },
+        { p: 0.20, pos: [3.0, 3.4, 4.4],  look: [0, 1.8, 0] },
+        { p: 0.45, pos: [-1.0, 11.5, 5.5], look: [1, 1, 0] },
+        { p: 0.75, pos: [-11, 2.3, 5.2],  look: [3, 1.3, 0] },
+        { p: 1.00, pos: [12, 10, 17],     look: [0, 1, 0] },
+      ];
+      const tPos = new THREE.Vector3(), tLook = new THREE.Vector3(), va = new THREE.Vector3(), vb = new THREE.Vector3();
+      const curPos = new THREE.Vector3(...keys[0].pos), curLook = new THREE.Vector3(...keys[0].look);
+      function sampleKeys(prog) {
+        let i = 0;
+        while (i < keys.length - 2 && prog > keys[i + 1].p) i++;
+        const a = keys[i], b = keys[i + 1];
+        let t = Math.min(1, Math.max(0, (prog - a.p) / (b.p - a.p)));
+        t = t * t * (3 - 2 * t);
+        tPos.copy(va.set(...a.pos)).lerp(vb.set(...b.pos), t);
+        tLook.copy(va.set(...a.look)).lerp(vb.set(...b.look), t);
+      }
+      let mx = 0, my = 0;
+      addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
+
+      function resize() {
+        const w = innerWidth, h = innerHeight;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.clearViewOffset();
+        camera.updateProjectionMatrix();
+      }
+      addEventListener('resize', resize);
+      resize();
+
+      // ---------- 성능 자동 조절 ----------
+      let frames = 0, fpsTime = 0, lowSteps = 0;
+      const qEl = el('c-q');
+      qEl.textContent = dpr.toFixed(1) + 'x';
+      function adapt(dt) {
+        frames++; fpsTime += dt;
+        if (fpsTime < 1) return;
+        const fps = frames / fpsTime;
+        frames = 0; fpsTime = 0;
+        if (fps < 42) {
+          if (dpr > 0.75) { dpr = Math.max(0.75, dpr - 0.25); renderer.setPixelRatio(dpr); resize(); }
+          else if (sun.castShadow) { sun.castShadow = false; }
+          lowSteps++;
+          qEl.textContent = dpr.toFixed(2).replace(/0$/, '') + 'x' + (sun.castShadow ? '' : ' LITE');
+        }
+      }
+
+      // ---------- 루프 ----------
+      const clock = new THREE.Clock();
+      const speed = reduced ? 0 : 1.5;
+      let flash = 0, t = 0, first = true;
+      function moveParts(dt) {
+        const dx = 1.5 * dt;
+        beltTex.offset.x -= dx / 2;
+        for (const p of parts) {
+          const before = p.g.position.x;
+          p.g.position.x += dx;
+          if (p.state === 0 && before < 0 && p.g.position.x >= 0) judge(p);
+          if (p.g.position.x > L / 2 - 0.8) reset(p, p.g.position.x - L + 0.2);
+          if (p.state === 1) { p.pop = 1; p.label.spr.scale.set(1.7, 0.425, 1); }
+        }
+      }
+      // 처음 열었을 때 이미 판정된 부품이 보이도록 미리 돌려 둠
+      for (let i = 0; i < 360; i++) moveParts(1 / 30);
+      flash = 0;
+
+      function frame() {
+        const dt = Math.min(clock.getDelta(), 0.05);
+        t += dt;
+
+        const dx = speed * dt;
+        beltTex.offset.x -= dx / 2;
+        for (const p of parts) {
+          const before = p.g.position.x;
+          p.g.position.x += dx;
+          if (p.state === 0 && before < 0 && p.g.position.x >= 0) judge(p);
+          if (p.g.position.x > L / 2 - 0.8) reset(p, p.g.position.x - L + 0.2);
+          if (p.state === 1) {
+            p.pop = Math.min(1, p.pop + dt * 4);
+            const s = 1 - Math.pow(1 - p.pop, 3);
+            p.label.spr.scale.set(1.7 * s, 0.425 * s, 1);
+            if (p.ng) { const k = 1 + 0.25 * Math.sin(t * 6); p.ring.scale.set(k, k, k); }
+          }
+        }
+
+        flash = Math.max(0, flash - dt * 2.5);
+        laserMat.opacity = 0.13 + 0.04 * Math.sin(t * 9) + flash * 0.35;
+        scanLight.intensity = 4 + flash * 30;
+
+        const cyc = (t * 0.025) % 2;
+        const prog = cyc < 1 ? cyc : 2 - cyc;
+        sampleKeys(prog);
+        tPos.x += mx * 1.2; tPos.y -= my * 0.6;
+        const k = first ? 1 : 1 - Math.exp(-dt * 3);
+        curPos.lerp(tPos, k); curLook.lerp(tLook, k);
+        camera.position.copy(curPos);
+        camera.lookAt(curLook);
+
+        renderer.render(scene, camera);
+        if (first) { first = false; loader.classList.add('done'); }
+        else adapt(dt);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    main().catch(fallback);
+  </script>
+</body>
+</html>
