@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>uggaggi · Portfolio</title>
+  <style>
+    :root {
+      --ink: #111;
+      --paper: #fafaf7;
+      --accent: #ff4b1f;
+      --muted: #666;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 96px 24px 64px; }
+
+    header h1 { font-size: clamp(40px, 8vw, 72px); line-height: 1.05; letter-spacing: -0.03em; }
+    header h1 span { color: var(--accent); }
+    header p { margin-top: 20px; font-size: 19px; color: var(--muted); max-width: 32em; }
+
+    section { margin-top: 80px; }
+    section h2 {
+      font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 24px;
+    }
+
+    .project { padding: 24px 0; border-top: 1px solid #ddd; }
+    .project:last-child { border-bottom: 1px solid #ddd; }
+    .project h3 { font-size: 22px; }
+    .project .meta { font-size: 14px; color: var(--muted); margin-top: 2px; }
+    .project p { margin-top: 10px; }
+
+    .skills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .skills li {
+      list-style: none; padding: 6px 14px; border: 1.5px solid var(--ink);
+      border-radius: 999px; font-size: 15px;
+    }
+
+    a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 4px; }
+    a:hover { color: var(--accent); }
+    .contact a { font-size: 20px; margin-right: 24px; }
+
+    footer { margin-top: 96px; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>안녕하세요,<br><span>uggaggi</span>입니다.</h1>
+      <p>여기에 한두 줄 자기소개를 적어 주세요. 무엇을 만드는 사람인지, 무엇에 관심이 있는지.</p>
+    </header>
+
+    <section>
+      <h2>Projects</h2>
+      <div class="project">
+        <h3>프로젝트 이름 1</h3>
+        <div class="meta">2026 · Python, OpenCV</div>
+        <p>무슨 문제를 풀었고, 내가 무엇을 했고, 결과가 어땠는지 두세 줄로 적어 주세요.</p>
+      </div>
+      <div class="project">
+        <h3>프로젝트 이름 2</h3>
+        <div class="meta">2025 · JavaScript</div>
+        <p>프로젝트 설명. 데모나 코드 링크가 있으면 <a href="#">이렇게</a> 걸어 주세요.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Skills</h2>
+      <ul class="skills">
+        <li>Python</li>
+        <li>JavaScript</li>
+        <li>Git</li>
+      </ul>
+    </section>
+
+    <section class="contact">
+      <h2>Contact</h2>
+      <a href="https://github.com/uggaggi">GitHub</a>
+      <a href="mailto:you@example.com">Email</a>
+    </section>
+
+    <footer>© 2026 uggaggi</footer>
+  </main>
+</body>
+</html>
