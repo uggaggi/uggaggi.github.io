@@ -52,12 +52,62 @@
     #panel h3 { margin-top: 6px; font-size: 22px; letter-spacing: -0.02em; }
     #panel p { margin-top: 10px; line-height: 1.65; color: #3b312b; }
     #panel .soon { font-size: 14px; color: var(--sub); }
-    #panel .plist { list-style: none; margin-top: 12px; counter-reset: n; }
-    #panel .plist li { padding: 12px 0; border-top: 1px solid #eee3d5; display: grid; gap: 3px; }
-    #panel .plist b { font-size: 16px; }
-    #panel .plist span { font-size: 14px; color: #3b312b; line-height: 1.55; }
-    #panel .plist em { font-style: normal; font-size: 12.5px; color: var(--sub); }
-    #panel .plist a { font-size: 14px; font-weight: 700; color: var(--accent); }
+
+    /* 모니터 안 바탕화면 (자리는 os.js가 모니터 화면에 맞춤) */
+    #os { position: fixed; z-index: 40; overflow: hidden; background: #ff5a14; opacity: 0; visibility: hidden; transition: opacity .2s; user-select: none; }
+    #os.on { opacity: 1; visibility: visible; }
+    body.at-monitor #back, body.at-monitor #classic { display: none; }
+    #os button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    #os :focus-visible { outline: 4px solid #fff; outline-offset: 3px; border-radius: 6px; }
+    .os-icons { position: absolute; left: 2.5%; top: 4%; height: 86%; width: 27%; display: grid; grid-template-rows: repeat(4, 1fr); grid-auto-flow: column; grid-auto-columns: 50%; }
+    .os-icon { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 90%; min-height: 0; }
+    .os-icon canvas { width: 100%; max-width: 160px; border: 3px solid var(--ink); transition: transform .18s cubic-bezier(.3,1.8,.5,1); }
+    .os-icon:hover canvas, .os-icon:focus-visible canvas { transform: scale(1.1) rotate(-2deg); }
+    .os-icon span { font-size: 15px; font-weight: 800; color: var(--ink); white-space: nowrap; }
+    .os-desk { position: absolute; inset: 0 0 48px 0; pointer-events: none; }
+    .os-win { position: absolute; left: 0; top: 0; width: min(50%, 88vh, 640px); pointer-events: auto; will-change: transform; }
+    .os-jelly { background: #fff; border: 3px solid var(--ink); box-shadow: 7px 7px 0 rgba(34,26,21,.85); border-radius: 10px; overflow: hidden; }
+    .os-head { display: flex; align-items: center; height: 40px; padding-left: 14px; background: #6b5b50; color: #fff; font-weight: 700; cursor: grab; touch-action: none; }
+    .os-win.top .os-head { background: var(--ink); }
+    .os-head:active { cursor: grabbing; }
+    .os-head button { margin-left: auto; width: 48px; height: 40px; font-size: 16px; }
+    .os-head button:hover { background: #e5281c; }
+    .os-win canvas { display: block; width: 100%; aspect-ratio: 480 / 300; }
+    .os-foot { padding: 14px 18px 16px; display: grid; grid-template-columns: 1fr auto; column-gap: 14px; align-items: center; }
+    .os-foot h3 { font-size: 24px; letter-spacing: -.03em; }
+    .os-foot p { margin-top: 3px; font-size: 14px; color: var(--sub); }
+    .os-foot a { grid-column: 2; grid-row: 1 / 3; background: var(--ink); color: #fff; font-weight: 800; text-decoration: none; padding: 12px 18px; border-radius: 8px; white-space: nowrap; }
+    .os-foot a:hover { background: var(--accent); }
+    .os-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 16px; background: var(--ink); color: #fff; z-index: 50; }
+    .os-name { white-space: nowrap; }
+    .os-tasks { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: hidden; }
+    .os-tasks button { min-width: 0; padding: 7px 12px; border-radius: 6px; background: #4a3d35 !important; font-size: 14px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .os-tasks button.top { background: var(--accent) !important; }
+    .os-clock { font-variant-numeric: tabular-nums; }
+    #os .os-exit { background: #fff; color: var(--ink); font-weight: 800; font-size: 14px; padding: 8px 14px; border-radius: 6px; white-space: nowrap; }
+    #os .os-exit:hover { background: #ffcf1a; }
+    /* 폰: 아이콘을 두 줄로 채우고 창은 화면 폭에 맞춤 */
+    #os.small .os-icons { width: auto; left: 0; right: 0; top: 0; bottom: 48px; height: auto; padding: 18px 16px; overflow-y: auto; align-content: start; grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 14px; }
+    #os.small .os-icon { width: 100%; }
+    #os.small .os-win { width: min(94%, 560px); }
+    #os.small .os-foot { grid-template-columns: 1fr; }
+    #os.small .os-foot h3 { font-size: 20px; }
+    #os.small .os-foot a { grid-column: 1; grid-row: auto; margin-top: 12px; text-align: center; }
+    #os.small .os-tasks { visibility: hidden; }
+
+    /* 책장에서 꺼낸 책 아래 버튼 */
+    #bookLink { position: fixed; left: 0; top: 0; z-index: 26; opacity: 0; visibility: hidden; transition: opacity .25s; }
+    #bookLink.on { opacity: 1; visibility: visible; transition-delay: .45s; }
+    #bookLink a { display: block; background: var(--accent); color: #fff; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); border-radius: 999px; padding: 13px 26px; font-size: 18px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+    #bookLink a:hover { background: var(--ink); }
+
+    /* 도토리에서 나온 물건 위 이름 */
+    #hobbyName { position: fixed; left: 0; top: 0; z-index: 26; pointer-events: none; text-align: center; opacity: 0; transition: opacity .2s; }
+    #hobbyName.on { opacity: 1; }
+    #hobbyName b { display: inline-block; background: #fff; border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); border-radius: 16px; padding: 8px 24px; font-size: clamp(20px, min(4.6vh, 6vw), 40px); font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
+    #hobbyName div { margin-top: 12px; display: flex; justify-content: center; gap: 6px; }
+    #hobbyName div:empty { display: none; }
+    #hobbyName span { background: var(--ink); color: #fff; font-size: 14px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
 
     #nogl { display: none; position: fixed; inset: 0; z-index: 200; background: var(--bg); place-items: center; text-align: center; padding: 24px; }
     body.no-webgl #nogl { display: grid; }
@@ -82,8 +132,11 @@
   <div id="tip"></div>
   <div id="near"></div>
   <div id="bubble"></div>
+  <div id="os"></div>
+  <div id="bookLink"><a id="bookA" target="_blank" rel="noopener"></a></div>
+  <div id="hobbyName"><b></b><div></div></div>
   <div id="panel"><div id="panelBody"></div></div>
-  <button id="back">← 방으로 <small>(Esc)</small></button>
+  <button id="back"><span id="backText">← 방으로</span> <small>(Esc)</small></button>
 
   <div id="nogl"><div><p>이 브라우저에서는 3D 세상을 열 수 없어요.</p><p style="margin-top:12px"><a href="classic.html">텍스트 버전으로 보기 →</a></p></div></div>
 

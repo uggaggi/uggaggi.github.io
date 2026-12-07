@@ -1,5 +1,7 @@
 // 작업실 방과 가구. 방은 바닥 8x8 (x, z 모두 -4 ~ 4), 뒷벽은 z=-4, 왼벽은 x=-4.
 // 물건마다 spots[key]에 다람쥐가 설 자리(stand), 줌인 시점(view)을 적는다.
+// view.clip: 줌인하면 물건 앞 이 거리보다 카메라 쪽에 있는 가구(편지함 등)를 잘라 가리지 않게 한다. 다람쥐는 자르지 않는다.
+// face: 도착했을 때 다람쥐가 볼 방향 (없으면 물건 쪽).
 import * as THREE from 'three';
 
 const M = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
@@ -37,9 +39,9 @@ export function buildRoom() {
   floor.castShadow = false;
 
   box(8.2, 3.2, 0.2, cream, -0.1, 1.6, -4.1, room);                // 뒷벽
-  box(0.2, 3.2, 8.2, M(0xf1dcc2, 0.95), -4.1, 1.6, -0.1, room);     // 왼벽
+  box(0.2, 3.2, 8.0, M(0xf1dcc2, 0.95), -4.1, 1.6, 0, room);        // 왼벽 (뒷벽과 겹치지 않게)
   box(8.2, 0.16, 0.06, woodDark, -0.1, 0.08, -3.98, room);           // 걸레받이
-  box(0.06, 0.16, 8.2, woodDark, -3.98, 0.08, -0.1, room);
+  box(0.06, 0.16, 7.99, woodDark, -3.98, 0.08, 0.005, room);
 
   // 창문 (왼벽)
   const win = new THREE.Group(); win.position.set(-3.97, 1.9, 2.3); room.add(win);
@@ -55,8 +57,8 @@ export function buildRoom() {
     g.strokeStyle = '#fbf5ec'; g.lineWidth = 6;
     for (const r of [100, 70]) { g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.stroke(); }
   });
-  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.7, 48), new THREE.MeshStandardMaterial({ map: rugTex, roughness: 1, transparent: true }));
-  rug.rotation.x = -Math.PI / 2; rug.position.set(0.5, 0.012, 0.6); rug.receiveShadow = true; room.add(rug);
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.35, 48), new THREE.MeshStandardMaterial({ map: rugTex, roughness: 1, transparent: true }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(-0.4, 0.012, -0.3); rug.receiveShadow = true; room.add(rug);
 
   // ---------- 책상 + 모니터 ----------
   const desk = new THREE.Group(); desk.position.set(-0.9, 0, -3.3); room.add(desk);
@@ -69,22 +71,13 @@ export function buildRoom() {
   box(0.12, 0.35, 0.12, M(0x2b2420), 0, 1.17, -0.05, monitor);
   box(0.5, 0.04, 0.3, M(0x2b2420), 0, 1.01, -0.05, monitor);
   box(1.62, 1.0, 0.08, M(0x221a15, 0.5), 0, 1.6, 0, monitor);
-  const screenTex = canvasTex(512, 300, (g, w, h) => {
-    const gr = g.createRadialGradient(w * 0.7, h * 0.3, 10, w * 0.6, h * 0.5, w * 0.8);
-    gr.addColorStop(0, '#ff9a5a'); gr.addColorStop(0.5, '#e5581c'); gr.addColorStop(1, '#7a3218');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.font = '34px sans-serif';
-    ['📁', '📁', '📁', '🧑‍💻', '✉️'].forEach((e, i) => g.fillText(e, 26, 52 + i * 48));
-    g.fillStyle = 'rgba(34,26,21,.9)'; g.fillRect(0, h - 28, w, 28);
-    g.fillStyle = '#e5581c'; g.fillRect(6, h - 23, 90, 18);
-    g.fillStyle = '#fff'; g.font = 'bold 13px sans-serif'; g.fillText('uggaggi OS', 14, h - 9);
-  });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.88), new THREE.MeshBasicMaterial({ map: screenTex }));
-  screen.position.set(0, 1.6, 0.045); monitor.add(screen);
+  const screenTex = canvasTex(1024, 600, (g, w, h) => { g.fillStyle = '#ff5a14'; g.fillRect(0, 0, w, h); });   // 바탕화면 그림은 os.js가 그림
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.88), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
+  screen.position.set(0, 1.6, 0.055); monitor.add(screen);
   block(-2.15, 0.35, -4, -2.7);
   spots.monitor = {
     group: monitor, stand: [0.55, -2.4], reach: desk,   // 가까이 판정은 책상 기준 (모니터는 책상 안쪽이라 닿지 않음)
-    view: { target: [-0.9, 1.6, -3.45], dir: [0, 0.1, 1], fit: [1.7, 1.05] },
+    view: { target: [-0.9, 1.6, -3.45], dir: [0, 0, 1], fit: [1.42, 0.9], clip: 0.3 },   // 정면: 위에 겹치는 바탕화면과 딱 맞게
     screen,
   };
 
@@ -95,23 +88,32 @@ export function buildRoom() {
   for (const z of [-SW / 2, SW / 2]) box(SD, SH, 0.08, woodDark, 0, SH / 2, z, shelf);
   box(0.05, SH, SW, woodDark, -SD / 2 + 0.02, SH / 2, 0, shelf);
   const rows = [0.08, 0.78, 1.48, 2.18];
-  rows.forEach(y => box(SD, 0.06, SW, wood, 0, y, 0, shelf));
-  const books = new THREE.Group(); shelf.add(books);        // 3단계에서 진짜 책으로 바꿈
-  const bc = [0xe5581c, 0x4f9d5a, 0xf2a33a, 0x3d6fb6, 0xd9482b, 0x8a5cc2, 0x2f8f8a];
-  rows.forEach((y, r) => {
-    let z = -SW / 2 + 0.12;
-    let k = r * 3;
-    while (z < SW / 2 - 0.5) {
-      const th = 0.12 + (k % 3) * 0.03, hh = 0.48 + (k % 4) * 0.05;
-      box(0.42, hh, th, M(bc[k % bc.length], 0.85), 0.04, y + 0.03 + hh / 2, z + th / 2, books);
-      z += th + 0.015; k++;
-      if (k % 9 === 4) z += 0.35;                            // 빈 자리
-    }
-  });
+  rows.forEach(y => box(SD - 0.04, 0.06, SW - 0.17, wood, -0.01, y, 0, shelf));   // 옆판 안쪽에 쏙 (면이 겹치면 깜빡임)
+  const books = new THREE.Group(); shelf.add(books);        // 진짜 책은 bookshelf.js가 books/list.js를 읽어 꽂음
+  // 장식 (책이 아닌 것): 도토리 단지, 선인장, 상자
+  const deco = (o, y, z) => { o.position.set(0, y, z); o.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); shelf.add(o); };
+  const jar = new THREE.Group();
+  jar.add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.26, 20), new THREE.MeshStandardMaterial({ color: 0xd8eef2, roughness: 0.15, transparent: true, opacity: 0.55 })));
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 20), M(0x7a4a25)); lid.position.y = 0.15; jar.add(lid);
+  for (let i = 0; i < 5; i++) {
+    const a = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), M(0xa8622c, 0.6));
+    a.scale.y = 1.25; a.position.set(Math.cos(i * 2.4) * 0.06, -0.07 + (i % 2) * 0.06, Math.sin(i * 2.4) * 0.06); jar.add(a);
+  }
+  jar.children[0].position.y = 0; deco(jar, rows[1] + 0.16, -1.05);
+  const cactus = new THREE.Group();
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.16, 16), M(0xd0643a)); cactus.add(pot);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.16, 4, 10), M(0x4f9d5a, 0.9)); body.position.y = 0.2; cactus.add(body);
+  deco(cactus, rows[3] + 0.11, -1.0);
+  for (const [z, w] of [[-0.75, 0.62], [0.05, 0.58]]) {
+    const bx = new THREE.Group();
+    bx.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, w), M(0xc89a62, 0.9)));
+    const lab = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.1, w * 0.5), M(0xfbf5ec)); lab.position.x = 0.215; bx.add(lab);
+    deco(bx, rows[0] + 0.2, z);
+  }
   block(-4, -3.25, -2.05, 0.85);
   spots.books = {
-    group: shelf, stand: [-2.55, 1.5],
-    view: { target: [-3.6, 1.45, -0.6], dir: [1, 0.12, 0], fit: [3.1, 3.2] },
+    group: shelf, stand: [-2.8, 1.15], face: 1.9,   // 책장 왼쪽 옆에서 화면 쪽을 봄
+    view: { target: [-3.6, 1.45, -0.35], dir: [1, 0.12, 0], fit: [4.3, 3.2], clip: 0.75 },
     shelf, books, rows, size: { w: SW, d: SD, h: SH },
   };
 
@@ -124,10 +126,10 @@ export function buildRoom() {
     g.font = '120px sans-serif'; g.textAlign = 'center'; g.fillText('🐿️', w / 2, h - 34);
   });
   const picM = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.84), new THREE.MeshBasicMaterial({ map: pic }));
-  picM.position.z = 0.04; frame.add(picM);
+  picM.position.z = 0.05; frame.add(picM);
   spots.frame = {
     group: frame, stand: [2.0, -2.9],
-    view: { target: [2.0, 2.0, -3.9], dir: [0.15, 0.12, 1], fit: [2.4, 2.1] },
+    view: { target: [2.0, 2.0, -3.9], dir: [0.15, 0.12, 1], fit: [2.4, 2.1], clip: 0.8 },
   };
 
   // 스탠드 조명 (장식)
@@ -153,20 +155,20 @@ export function buildRoom() {
     view: { target: [3.2, 1.0, -1.4], dir: [1, 0.75, 1], fit: [2.4, 2.4] },
   };
 
-  // ---------- 취미 자리 (빈 받침대) ----------
-  const hobby = new THREE.Group(); hobby.position.set(2.4, 0, 2.4); room.add(hobby);
-  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.35, 32), M(0xefe3d3, 0.9));
-  ped.position.y = 0.175; ped.castShadow = ped.receiveShadow = true; hobby.add(ped);
-  const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(128, 128, (g) => {
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#221a15'; g.lineWidth = 6; g.setLineDash([10, 8]); g.stroke();
-    g.fillStyle = '#e5581c'; g.font = 'bold 72px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 68);
-  }) }));
-  q.scale.set(0.6, 0.6, 1); q.position.y = 0.95; hobby.add(q);
-  block(1.8, 3.0, 1.8, 3.0);
+  // ---------- 도토리 가게 (취미) ----------
+  // 화면 쪽을 보는 계단식 진열대. 도토리와 물건은 acorns.js가 올림
+  const hobby = new THREE.Group(); hobby.position.set(2.75, 0, 2.75); hobby.rotation.y = Math.PI / 4; room.add(hobby);
+  const steps = [{ y: 0.22, z: 0.4 }, { y: 0.58, z: 0 }, { y: 0.94, z: -0.4 }], HW = 1.8;
+  const green = M(0x1f9a63, 0.7);
+  for (const s of steps) {
+    box(HW, s.y - 0.05, 0.39, green, 0, (s.y - 0.05) / 2, s.z, hobby);
+    box(HW + 0.06, 0.05, 0.43, wood, 0, s.y - 0.025, s.z + 0.015, hobby);
+  }
+  for (const o of [-0.45, 0, 0.45]) block(2.75 + o - 0.45, 2.75 + o + 0.45, 2.75 - o - 0.45, 2.75 - o + 0.45);
   spots.hobby = {
-    group: hobby, stand: [1.35, 1.55], bob: q,
-    view: { target: [2.4, 0.6, 2.4], dir: [1, 0.75, 1], fit: [2.6, 2.6] },
+    group: hobby, stand: [1.35, 3.65], face: 0.9,   // 진열대 왼쪽 옆에서 화면 쪽을 봄
+    view: { target: [2.75, 1.58, 2.75], dir: [1, 0.6, 1], fit: [2.7, 3.75] },
+    steps, width: HW,
   };
 
   // 화분 (장식)

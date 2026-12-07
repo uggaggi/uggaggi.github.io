@@ -3,9 +3,12 @@ import * as THREE from 'three';
 import { buildRoom } from './room.js';
 import { makeSquirrel } from './squirrel.js';
 import { SPOTS } from './config.js';
+import { makeShelf } from './bookshelf.js';
+import { makeOS } from './os.js';
+import { makeAcorns } from './acorns.js';
 
 const $ = id => document.getElementById(id);
-const ui = { near: $('near'), panel: $('panel'), panelBody: $('panelBody'), back: $('back'), tip: $('tip'), bubble: $('bubble'), loader: $('loader') };
+const ui = { link: $('bookLink'), linkA: $('bookA'), near: $('near'), panel: $('panel'), panelBody: $('panelBody'), back: $('back'), tip: $('tip'), bubble: $('bubble'), loader: $('loader') };
 
 export function start() {
   const canvas = $('gl');
@@ -17,6 +20,7 @@ export function start() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.localClippingEnabled = true;
 
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xfff3e2, 0xc9a27a, 1.25));
@@ -26,14 +30,42 @@ export function start() {
   sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
   sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.025;   // 그림자 자글거림(카메라가 움직일 때 깜빡임) 줄임
   scene.add(sun);
 
   const { room, floor, rug, spots, obstacles } = buildRoom();
   scene.add(room);
 
+  // 책장: 책을 꺼내면 책 아래에 "열기" 버튼이 뜸 (옆 패널은 쓰지 않음)
+  const shelf = makeShelf(spots.books, {
+    onChange: b => {
+      ui.link.classList.toggle('on', !!b);
+      $('backText').textContent = b ? '← 책 다시 꽂기' : '← 방으로';
+      ui.tip.classList.remove('on');
+      if (!b) return;
+      ui.linkA.textContent = b.url ? '사이트 열기 ↗' : '링크 준비 중';
+      if (b.url) ui.linkA.href = b.url; else ui.linkA.removeAttribute('href');
+    },
+  });
+  const shelfReady = shelf.load();
+  // 도토리 가게: 물건을 누르면 크게 떠오르고 그 위에 이름이 뜸
+  const nameBox = $('hobbyName');
+  const acorns = makeAcorns(spots.hobby, {
+    onChange: h => {
+      nameBox.classList.toggle('on', !!h);
+      $('backText').textContent = h ? '← 내려놓기' : '← 방으로';
+      ui.tip.classList.remove('on');
+      if (!h) return;
+      nameBox.firstChild.textContent = h.name;
+      nameBox.lastChild.replaceChildren(...(h.tags || []).map(x => { const s = document.createElement('span'); s.textContent = x; return s; }));
+    },
+  });
+  const putBack = () => shelf.close() || acorns.close();   // 꺼낸 책이나 물건을 제자리로
+  const os = makeOS({ root: $('os'), screenTexture: spots.monitor.screen.material.map, onExit: () => unfocus() });
+
   const sq = makeSquirrel();
   sq.root.scale.setScalar(0.3);
-  sq.root.position.set(0.5, 0, 1.0);
+  sq.root.position.set(-0.4, 0, 0);
   sq.root.rotation.y = 0.6;
   scene.add(sq.root);
 
@@ -70,28 +102,30 @@ export function start() {
     });
     const box = new THREE.Box3().setFromObject(spots[key].group);
     spots[key].box = spots[key].reach ? new THREE.Box3().setFromObject(spots[key].reach) : box;
-    let gem = null;
-    if (key !== 'hobby') {   // 취미 자리는 이미 "?"가 떠 있음
-      gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), new THREE.MeshBasicMaterial({ color: 0xe5581c }));
-      gem.scale.y = 1.5;
-      gem.position.set((box.min.x + box.max.x) / 2, box.max.y + 0.35, (box.min.z + box.max.z) / 2);
-      gem.userData.spot = key;   // 다이아를 눌러도 그 물건으로 감
-      gem.userData.y = gem.position.y;
-      scene.add(gem);
-    }
-    // 간판: 다이아 위 (취미 자리는 "?" 위)
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), new THREE.MeshBasicMaterial({ color: 0xe5581c }));
+    gem.scale.y = 1.5;
+    gem.position.set((box.min.x + box.max.x) / 2, box.max.y + 0.35, (box.min.z + box.max.z) / 2);
+    gem.userData.spot = key;   // 다이아를 눌러도 그 물건으로 감
+    gem.userData.y = gem.position.y;
+    scene.add(gem);
+    // 간판: 다이아 위
     const tex = new THREE.CanvasTexture(drawSign(SPOTS[key].sign));
     tex.colorSpace = THREE.SRGBColorSpace;
     const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, toneMapped: false }));
     const sh = 0.3;
     sign.scale.set(sh * tex.image.width / tex.image.height, sh, 1);
-    sign.position.set((box.min.x + box.max.x) / 2, (gem ? gem.position.y : spots[key].bob.getWorldPosition(new THREE.Vector3()).y + 0.05) + 0.38, (box.min.z + box.max.z) / 2);
+    sign.position.set((box.min.x + box.max.x) / 2, gem.position.y + 0.38, (box.min.z + box.max.z) / 2);
     sign.renderOrder = 10;
     sign.userData = { spot: key, y: sign.position.y, w: sign.scale.x, text: SPOTS[key].sign };
     scene.add(sign);
     signs.push(sign);
     glow[key] = { mats, k: 0, gem, s: 1, sign };
   }
+
+  // 줌인했을 때 앞을 가리는 가구를 잘라 내는 면. 방(가구)에만 걸고 다람쥐 · 책에는 걸지 않는다.
+  const clipPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e6);
+  room.traverse(o => { if (o.material) o.material.clippingPlanes = [clipPlane]; });
+  floor.material.clippingPlanes = rug.material.clippingPlanes = null;   // 바닥은 가리지 않으니 그대로
 
   document.fonts && document.fonts.ready.then(() => {
     for (const sg of signs) {
@@ -103,11 +137,11 @@ export function start() {
   });
 
   // 목표 지점 표시
-  const marker = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.18, 32), new THREE.MeshBasicMaterial({ color: 0xe5581c, transparent: true, opacity: 0 }));
+  const marker = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.18, 32), new THREE.MeshBasicMaterial({ color: 0xe5581c, transparent: true, opacity: 0, depthWrite: false }));
   marker.rotation.x = -Math.PI / 2; marker.position.y = 0.02; scene.add(marker);
 
   // ---------- 카메라 ----------
-  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
   const HOME_DIR = new THREE.Vector3(1, 0.95, 1).normalize();
   const HOME_TARGET = new THREE.Vector3(0, 0.9, 0);
   const goal = { target: HOME_TARGET.clone(), dir: HOME_DIR.clone(), zoom: 1 };
@@ -123,6 +157,8 @@ export function start() {
     cam.updateProjectionMatrix();
     renderer.setSize(w, h, false);
     if (focused) goal.zoom = fitZoom(spots[focused].view.fit);
+    redraw = 3;
+    if (os.on) { cur.zoom = cam.zoom = goal.zoom; cam.updateProjectionMatrix(); os.place(screenRect()); }
   }
 
   // ---------- 상태 ----------
@@ -136,7 +172,7 @@ export function start() {
     ui.bubble.classList.add('on');
     clearTimeout(say.t); say.t = setTimeout(() => ui.bubble.classList.remove('on'), sec * 1000);
   }
-  const ARRIVE = { monitor: '제가 만든 것들이에요!', books: '공부한 걸 꽂아 둬요 📚', frame: '이게 저예요!', mail: '편지 환영해요 ✉️', hobby: '여긴 아직 비어 있어요' };
+  const ARRIVE = { books: '하나 꺼내 보세요 📚', frame: '이게 저예요!', mail: '편지 환영해요 ✉️', hobby: '제가 좋아하는 것들이에요!' };
   const POKE = ['도토리는 제 거예요 🌰', '버그 잡는 중…', '물건 앞에서 Space!', '물건을 눌러 보세요!', '모델 학습 중… 🐿️'];
 
   function focus(key) {
@@ -146,20 +182,24 @@ export function start() {
     goal.dir.set(...v.dir).normalize();
     goal.zoom = fitZoom(v.fit);
     document.body.classList.add('focused');
+    document.body.classList.toggle('at-monitor', key === 'monitor');
+    canvas.style.cursor = 'default';
     ui.tip.classList.remove('on');
     clearTimeout(focus.t);
     focus.t = setTimeout(() => {
+      if (!SPOTS[key].html) return;          // 모니터와 책장은 패널이 없음
       ui.panelBody.innerHTML = SPOTS[key].html();
       ui.panel.className = 'on spot-' + key;
     }, 420);
-    say(ARRIVE[key] || '');
+    if (ARRIVE[key]) say(ARRIVE[key]); else ui.bubble.classList.remove('on');
   }
   function unfocus() {
     if (!focused) return;
     focused = null;
     clearTimeout(focus.t);
     goal.target.copy(HOME_TARGET); goal.dir.copy(HOME_DIR); goal.zoom = 1;
-    document.body.classList.remove('focused');
+    document.body.classList.remove('focused', 'at-monitor');
+    os.show(false);
     ui.panel.className = '';
   }
   function goToSpot(key) {
@@ -178,10 +218,24 @@ export function start() {
     walkTo = null;
     if (pending) {
       const t = spots[pending].view.target;
-      heading = Math.atan2(t[0] - pos.x, t[2] - pos.z);
+      heading = spots[pending].face ?? Math.atan2(t[0] - pos.x, t[2] - pos.z);
       focus(pending);
       pending = null;
     }
+  }
+
+  // 주소 끝으로 바로 열기: #books, #books/protocol, #monitor, #monitor/rt ... (링크 공유용)
+  function openFromHash() {
+    const m = decodeURIComponent(location.hash).match(/^#(\w+)(?:\/(.+))?$/);
+    if (!m || !spots[m[1]]) return false;
+    const [x, z] = spots[m[1]].stand;
+    pos.set(x, 0, z); pending = m[1]; arrive();
+    cur.target.copy(goal.target); cur.dir.copy(goal.dir); cur.zoom = goal.zoom;   // 카메라도 바로 그 자리로
+    sq.root.rotation.y = heading;
+    if (m[1] === 'books' && m[2]) shelfReady.then(() => shelf.open(m[2]));
+    if (m[1] === 'hobby' && m[2]) acorns.open(m[2]);
+    if (m[1] === 'monitor' && m[2]) openOnBoot = m[2];
+    return true;
   }
 
   function collide(p) {
@@ -204,8 +258,11 @@ export function start() {
     ray.setFromCamera(ndc, cam);
     for (const h of ray.intersectObjects(scene.children, true)) {
       let o = h.object;
+      if (h.object.material?.clippingPlanes && clipPlane.distanceToPoint(h.point) < 0) continue;   // 잘려서 안 보이는 가구는 못 누름
       while (o) {
         if (o === sq.root) return { kind: 'squirrel' };
+        if (o.userData.book) return { kind: 'book', item: o.userData.book };
+        if (o.userData.acorn && focused === 'hobby') return { kind: 'acorn', item: o.userData.acorn };
         if (o.userData.spot) return { kind: 'spot', key: o.userData.spot };
         o = o.parent;
       }
@@ -219,19 +276,51 @@ export function start() {
   canvas.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) { down = null; return; }
     down = null;
-    if (focused) { unfocus(); return; }
     const h = hit(e);
+    if (focused === 'books') {            // 책 누르면 꺼내기, 꺼낸 책을 또 누르면 다시 꽂기 (사이트는 버튼으로만), 빈 곳은 책 꽂기 → 방으로
+      if (h && h.kind === 'book') { h.item === shelf.opened ? shelf.close() : shelf.open(h.item); return; }
+      if (shelf.close()) return;
+    }
+    if (focused === 'hobby') {            // 물건 누르면 크게 띄우기, 떠 있는 물건을 또 누르면 내려놓기
+      if (h && h.kind === 'acorn') { h.item === acorns.shown ? acorns.close() : acorns.open(h.item); return; }
+      if (acorns.close()) return;
+    }
+    if (focused) { unfocus(); return; }
     if (!h) return;
-    if (h.kind === 'squirrel') { sq.poke(); say(POKE[Math.floor(Math.random() * POKE.length)]); }
+    if (h.kind === 'book') goToSpot('books');
+    else if (h.kind === 'squirrel') { sq.poke(); say(POKE[Math.floor(Math.random() * POKE.length)]); }
     else if (h.kind === 'spot') goToSpot(h.key);
     else if (h.kind === 'floor') { pending = null; walk(h.point.x, h.point.z); }
     $('hint').classList.add('off');
   });
   canvas.addEventListener('pointermove', e => {
     mouse.x = e.clientX / innerWidth - 0.5; mouse.y = e.clientY / innerHeight - 0.5;
-    if (focused || mobile) return;
+    if (mobile) return;
+    if (focused) {
+      if (focused === 'hobby') {
+        const h = hit(e), it = h && h.kind === 'acorn' ? h.item : null;
+        acorns.hover(it);
+        canvas.style.cursor = it ? 'pointer' : 'default';
+        if (it && it.open && it !== acorns.shown) {
+          ui.tip.textContent = it.data.name;
+          ui.tip.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 14}px)`;
+          ui.tip.classList.add('on');
+        } else ui.tip.classList.remove('on');
+        return;
+      }
+      if (focused !== 'books') return;
+      const h = hit(e), it = h && h.kind === 'book' ? h.item : null;
+      shelf.hover(it);
+      canvas.style.cursor = !it ? 'default' : it === shelf.opened ? 'pointer' : LOOK_CURSOR;
+      if (it) {
+        ui.tip.textContent = it === shelf.opened ? '누르면 다시 꽂아요' : it.data.title + (it.data.author ? ' · ' + it.data.author : '');
+        ui.tip.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 14}px)`;
+        ui.tip.classList.add('on');
+      } else ui.tip.classList.remove('on');
+      return;
+    }
     const h = hit(e);
-    const spot = h && h.kind === 'spot' ? h.key : null;
+    const spot = h && (h.kind === 'spot' || h.kind === 'book') ? (h.key || 'books') : null;
     canvas.style.cursor = spot ? LOOK_CURSOR : h && h.kind === 'squirrel' ? 'pointer' : 'default';
     if (spot) {
       ui.tip.textContent = SPOTS[spot].label;
@@ -264,34 +353,59 @@ export function start() {
   }
   function openNear() {
     if (!near) return false;
-    const t = spots[near].view.target;
-    heading = Math.atan2(t[0] - pos.x, t[2] - pos.z);
-    walkTo = null; pending = null;
-    focus(near);
+    goToSpot(near);   // 설 자리까지 몇 걸음 간 뒤 줌인 (물건 앞을 가리지 않게)
     return true;
   }
 
   const KEYMAP = { w: 'u', arrowup: 'u', s: 'd', arrowdown: 'd', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
   addEventListener('keydown', e => {
-    if (e.key === 'Escape') { unfocus(); return; }
+    if (e.key === 'Escape') { if (!putBack() && !(os.on && os.close())) unfocus(); return; }
     if (e.key === ' ' || e.key === 'Enter') {
-      if (e.target.closest('a, input, textarea')) return;
+      if (e.target.closest('a, button, input, textarea')) return;
       e.preventDefault();
-      if (focused) unfocus(); else openNear();
+      if (focused === 'books' && shelf.opened) { if (e.key === 'Enter') ui.linkA.click(); else shelf.close(); }
+      else if (focused === 'books' && shelf.hovered) shelf.open(shelf.hovered);
+      else if (focused === 'hobby') { if (!acorns.close()) acorns.hovered ? acorns.open(acorns.hovered) : acorns.step(0); }
+      else if (focused) unfocus();
+      else openNear();
+      return;
+    }
+    if (focused === 'monitor' && e.key.startsWith('Arrow')) {                          // 모니터 앞에서는 방향키로 아이콘 고르기
+      e.preventDefault(); if (os.on) os.step(e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1);
+      return;
+    }
+    if (focused === 'books' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {   // 책장 앞에서는 좌우로 책 고르기
+      e.preventDefault(); shelf.step(e.key === 'ArrowRight' ? 1 : -1);
+      return;
+    }
+    if (focused === 'hobby' && e.key.startsWith('Arrow')) {                            // 도토리 앞에서는 방향키로 하나씩 띄우기
+      e.preventDefault(); acorns.step({ ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, { ArrowUp: 1, ArrowDown: -1 }[e.key] || 0);
       return;
     }
     const k = KEYMAP[e.key.toLowerCase()];
     if (k && !e.target.closest('input, textarea')) { keys.add(k); e.preventDefault(); }
   });
   addEventListener('keyup', e => { const k = KEYMAP[e.key.toLowerCase()]; if (k) keys.delete(k); });
-  ui.back.addEventListener('click', unfocus);
+  ui.back.addEventListener('click', () => { ui.back.blur(); if (!putBack()) unfocus(); });   // Esc와 같은 동작
+  ui.linkA.addEventListener('click', () => ui.linkA.blur());   // 사이트를 보고 돌아와도 Space가 먹게
 
   // ---------- 루프 ----------
   const clock = new THREE.Clock();
   const v = new THREE.Vector2();
-  let t = 0, first = true, frames = 0, acc = 0;
+  let t = 0, first = true, frames = 0, acc = 0, cutT = 0;
   const lerpAngle = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
   const tmp = new THREE.Vector3();
+
+  let redraw = 3, openOnBoot = null;
+  // 모니터 화면이 지금 보이는 자리(px). 작은 화면에서는 전체를 씀.
+  function screenRect() {
+    const c = spots.monitor.screen.getWorldPosition(new THREE.Vector3()), { width, height } = spots.monitor.screen.geometry.parameters;
+    const a = c.clone(), b = c.clone();
+    a.x -= width / 2; a.y += height / 2; b.x += width / 2; b.y -= height / 2;
+    a.project(cam); b.project(cam);
+    const x = (a.x + 1) / 2 * innerWidth, y = (1 - a.y) / 2 * innerHeight, w = (b.x - a.x) / 2 * innerWidth, h = (a.y - b.y) / 2 * innerHeight;
+    return w < 760 || h < 420 ? { x: 0, y: 0, w: innerWidth, h: innerHeight } : { x, y, w, h };
+  }
 
   function frame() {
     requestAnimationFrame(frame);
@@ -328,7 +442,6 @@ export function start() {
     marker.material.opacity = Math.max(0, marker.material.opacity - dt * (walkTo ? 0.3 : 3));
 
     // 물건 작은 움직임
-    spots.hobby.bob.position.y = 0.95 + Math.sin(t * 2) * 0.07;
     const flagUp = hovered === 'mail' || focused === 'mail' || near === 'mail';
 
     // 가까운 물건 위에 "Space" 표시
@@ -339,6 +452,9 @@ export function start() {
       ui.near.classList.toggle('on', !!n);
     }
     spots.mail.flag.rotation.x += ((flagUp ? -1.4 : 0) - spots.mail.flag.rotation.x) * Math.min(1, dt * 8);
+
+    shelf.update(dt, t, focused === 'books', aspect < 0.8);
+    acorns.update(dt, t, focused === 'hobby');
 
     // 강조: 마우스를 올린 물건 > 가까운 물건 > 걸어가는 중인 물건
     const hl = focused ? null : (hovered || near || pending);
@@ -351,20 +467,17 @@ export function start() {
         m.emissiveIntensity = bi * (1 - g.k) + amt;
       }
       g.s += ((focused ? 0 : on ? 1.35 : 1) - g.s) * Math.min(1, dt * 8);
-      if (g.gem) {
-        g.gem.scale.set(g.s, g.s * 1.5, g.s);
-        g.gem.visible = g.s > 0.02;
-        g.gem.rotation.y += dt * (on ? 5 : 1.6);
-        g.gem.position.y = g.gem.userData.y + Math.sin(t * 2.4 + key.length) * 0.07;
-      }
+      g.gem.scale.set(g.s, g.s * 1.5, g.s);
+      g.gem.visible = g.s > 0.02;
+      g.gem.rotation.y += dt * (on ? 5 : 1.6);
+      g.gem.position.y = g.gem.userData.y + Math.sin(t * 2.4 + key.length) * 0.07;
       const ss = Math.min(1, Math.max(0, g.s)) * (1 + g.k * 0.12);
       g.sign.scale.set(g.sign.userData.w * ss, 0.3 * ss, 1);
       g.sign.visible = ss > 0.02;
       g.sign.position.y = g.sign.userData.y + Math.sin(t * 2.4 + key.length) * 0.07;
     }
 
-    // 카메라: 방에서는 마우스 따라 살짝 돌아감
-    if (!focused) goal.dir.copy(HOME_DIR).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -mouse.x * 0.16);
+    // 카메라는 마우스를 따라 움직이지 않는다: 계속 움직이면 가는 선 · 모서리 · 그림자가 자글자글 깜빡임
     const k = first ? 1 : 1 - Math.exp(-dt * 4.5);
     cur.target.lerp(goal.target, k);
     cur.dir.lerp(goal.dir, k).normalize();
@@ -372,20 +485,49 @@ export function start() {
     cam.position.copy(cur.target).addScaledVector(cur.dir, 30);
     cam.lookAt(cur.target);
     cam.zoom = cur.zoom;
+    // 줌인이 거의 끝나면 물건 앞을 가리는 것(다람쥐, 편지함)을 카메라 쪽부터 쓸어 내듯 잘라 냄
+    const clip = focused && spots[focused].view.clip;
+    cutT = clip ? Math.min(1, cutT + dt * 1.6) : 0;
+    const e = Math.max(0, (cutT - 0.3) / 0.7), ease = e * e * (3 - 2 * e);
+    if (clip) {
+      const vt = spots[focused].view.target;
+      clipPlane.normal.copy(goal.dir).negate();
+      clipPlane.constant = goal.dir.x * vt[0] + goal.dir.y * vt[1] + goal.dir.z * vt[2] + clip + (30 - clip) * (1 - ease);
+    } else clipPlane.constant = 1e6;
     cam.updateProjectionMatrix();
 
-    renderer.render(scene, cam);
+    // 모니터: 줌인이 끝나면 화면 위에 바탕화면을 겹치고, 뒤의 3D는 쉬게 함 (가벼움)
+    const still = focused === 'monitor' && Math.abs(cur.zoom / goal.zoom - 1) < 0.01 && cur.dir.distanceTo(goal.dir) < 0.01 && cutT >= 1;
+    if (still) {
+      if (!os.on) {
+        cur.target.copy(goal.target); cur.dir.copy(goal.dir); cur.zoom = cam.zoom = goal.zoom;   // 남은 1%는 바로 맞춤
+        cam.position.copy(cur.target).addScaledVector(cur.dir, 30); cam.lookAt(cur.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+        os.place(screenRect()); os.show(true);
+        if (openOnBoot) { os.open(openOnBoot); openOnBoot = null; }
+      }
+      os.update(dt);
+    }
+    if (!still || redraw > 0) { renderer.render(scene, cam); redraw--; }
+    if (!still) redraw = 3;
 
     // 말풍선은 다람쥐 머리 위
     tmp.copy(pos); tmp.y += 1.35; tmp.project(cam);
     ui.bubble.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px, ${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%, -100%)`;
 
+    if (shelf.opened) {
+      shelf.below(tmp, aspect < 0.8).project(cam);
+      ui.link.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px, ${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%, 0)`;
+    }
+    if (acorns.shown) {
+      acorns.above(tmp).project(cam);
+      nameBox.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px, ${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%, -100%)`;
+    }
     if (near) {
       tmp.set(...spots[near].view.target); tmp.y += 0.5; tmp.project(cam);
       ui.near.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px, ${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%, -100%)`;
     }
 
-    if (first) { first = false; ui.loader.classList.add('done'); setTimeout(() => say(mobile ? '안녕하세요! 바닥을 눌러 보세요' : '안녕하세요! 방향키로 걸어 보세요', 3.5), 600); }
+    if (first) { first = false; ui.loader.classList.add('done'); if (!openFromHash()) setTimeout(() => say(mobile ? '안녕하세요! 바닥을 눌러 보세요' : '안녕하세요! 방향키로 걸어 보세요', 3.5), 600); }
     frames++; acc += dt;
     if (acc > 1) {
       if (frames / acc < 40 && dpr > 1) { dpr = Math.max(1, dpr - 0.5); renderer.setPixelRatio(dpr); resize(); }
