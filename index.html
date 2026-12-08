@@ -101,6 +101,38 @@
     #bookLink a { display: block; background: var(--accent); color: #fff; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); border-radius: 999px; padding: 13px 26px; font-size: 18px; font-weight: 800; text-decoration: none; white-space: nowrap; }
     #bookLink a:hover { background: var(--ink); }
 
+    /* 액자: 자기소개 "혼자서 한 팀" */
+    #about { position: fixed; left: 50%; top: 50%; z-index: 25; width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 130px); overflow: auto; overscroll-behavior: contain; background: #fff; border: 3px solid var(--ink); border-radius: 24px; box-shadow: 8px 8px 0 var(--ink); padding: 30px 34px 26px; transform: translate(-50%, calc(-50% - 20px)) scale(.96); opacity: 0; visibility: hidden; transition: opacity .25s, transform .4s cubic-bezier(.3,1.4,.5,1), visibility .25s; }
+    #about.on { opacity: 1; visibility: visible; transform: translate(-50%, calc(-50% - 30px)); transition-delay: .3s; }
+    #about h2 { font-size: clamp(34px, 6vw, 56px); letter-spacing: -.05em; line-height: 1.05; }
+    #about h2::before { content: "🐿️ "; }
+    #about .who { margin-top: 8px; font-size: 18px; font-weight: 600; color: #3b312b; }
+    #about h3 { margin-top: 26px; font-size: 14px; font-weight: 800; letter-spacing: .08em; color: var(--accent); }
+    #about .team ul { list-style: none; margin-top: 10px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+    #about .team li { text-align: center; }
+    #about .team img { display: block; width: 100%; aspect-ratio: 1; background: var(--c); border: 3px solid var(--ink); border-radius: 16px; transition: transform .2s cubic-bezier(.3,1.8,.5,1); }
+    #about .team li:hover img { transform: translateY(-6px) rotate(-3deg); }
+    #about .team b { display: block; margin-top: 7px; font-size: 14px; white-space: nowrap; }
+    #about .team small { display: block; font-size: 12px; font-weight: 600; color: var(--sub); }
+    #about.on .team li { animation: pop .5s cubic-bezier(.3,1.7,.5,1) both; animation-delay: calc(.45s + var(--i) * .12s); }
+    @keyframes pop { from { transform: scale(0) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+    #about .ways { margin-top: 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    #about .ways div { background: var(--bg); border: 2px solid var(--ink); border-radius: 16px; padding: 15px 16px; display: flex; flex-direction: column; }
+    #about h4 { font-size: 18px; letter-spacing: -.03em; }
+    #about .ways p { margin-top: 6px; font-size: 14px; line-height: 1.55; color: #3b312b; flex: 1; }
+    #about button { font: inherit; cursor: pointer; border: 0; }
+    #about .ways button { align-self: flex-start; margin-top: 10px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 999px; }
+    #about .ways button:hover, #about .rest:hover { background: var(--accent); color: #fff; }
+    #about .stack { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 6px; }
+    #about .stack span { border: 2px solid var(--ink); border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 700; }
+    #about .rest { margin-top: 16px; background: none; font-size: 15px; font-weight: 800; padding: 6px 12px; border-radius: 999px; }
+    @media (max-width: 700px) {
+      #about { padding: 22px 18px 18px; border-radius: 20px; max-height: calc(100vh - 120px); }
+      #about.on { transform: translate(-50%, calc(-50% - 34px)); }
+      #about .team ul { grid-template-columns: repeat(3, 1fr); }
+      #about .ways { grid-template-columns: 1fr; }
+    }
+
     /* 도토리에서 나온 물건 위 이름 */
     #hobbyName { position: fixed; left: 0; top: 0; z-index: 26; pointer-events: none; text-align: center; opacity: 0; transition: opacity .2s; }
     #hobbyName.on { opacity: 1; }
@@ -135,6 +167,7 @@
   <div id="os"></div>
   <div id="bookLink"><a id="bookA" target="_blank" rel="noopener"></a></div>
   <div id="hobbyName"><b></b><div></div></div>
+  <div id="about"></div>
   <div id="panel"><div id="panelBody"></div></div>
   <button id="back"><span id="backText">← 방으로</span> <small>(Esc)</small></button>
 

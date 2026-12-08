@@ -27,6 +27,29 @@ export const HOBBIES = [
   { id: 'more', name: '더 있는데 기억이 안 나네…' },
 ];
 
+// 액자를 누르면 뜨는 자기소개. 이력(학교 · 회사 · 날짜)은 쓰지 않는다. 개발자로서 어떤 사람인지만.
+// team: 팀원 자리 (모두 같은 다람쥐). prop: 씌울 모자 · 도구 (about.js의 PROPS) · ways의 go: 누르면 걸어갈 물건
+export const ABOUT = {
+  name: 'uggaggi',
+  title: '혼자서 한 팀',
+  line: '공장에서 실제로 돌아가는 AI를 만들어요.',
+  team: [
+    { role: 'AI 모델', prop: 'ai', color: '#1f5fd0' },
+    { role: '서버 · 인프라', prop: 'server', color: '#0f8f7f' },
+    { role: '화면', prop: 'screen', color: '#7b3fd1' },
+    { role: '장비 · 로봇 연결', prop: 'robot', color: '#e88a00' },
+    { role: '현장 설치', prop: 'site', color: '#e2401f' },
+    { role: '문서 · 사업', prop: 'biz', color: '#2f9a3f' },
+  ],
+  ways: [
+    { icon: '🏭', title: '현장에서 돌아가야 끝', line: '인터넷 없는 공장이라도, 쓰는 사람이 편해질 때까지 고쳐요.' },
+    { icon: '🔁', title: '같은 일은 두 번 안 해요', line: '반복되면 도구로 만들어 없애요.', go: 'monitor', goText: '모니터에서 보기' },
+    { icon: '📚', title: '모르는 건 바닥부터', line: '코드는 AI가 써도, 무엇을 고를지는 아는 만큼 정해요.', go: 'books', goText: '책장 보기' },
+  ],
+  stack: ['Python', 'C#', 'PyTorch', 'FastAPI', 'Docker', 'React', 'three.js'],
+  rest: { text: '쉴 때는 🌰 도토리 가게', go: 'hobby' },
+};
+
 // 물건별 이름(마우스를 올리면 뜸)과 눌렀을 때 내용.
 // label: 마우스를 올렸을 때 · sign: 물건 위에 뜨는 간판 · html이 함수면 열 때마다 만든다.
 export const SPOTS = {
@@ -37,8 +60,7 @@ export const SPOTS = {
     label: '책장 · 공부 링크', sign: '공부 책장',   // 패널 없음. 책 목록은 books/list.js
   },
   frame: {
-    label: '액자 · 자기소개', sign: '자기소개',
-    html: () => `<div class="tag">ABOUT</div><h3>다람쥐 닮은 개발자 uggaggi</h3><p>카메라로 찍은 사진에서 불량을 찾아내는 AI 검사 프로그램을 주로 만들어요. 모델이 잘 나와도 공장에서 못 쓰면 소용없어서, 서버와 화면, 인터넷 없는 현장 설치까지 직접 해요.</p><p>같은 일을 두 번 하게 되면 도구로 만들어 없애는 편이에요.</p>`,
+    label: '액자 · 자기소개', sign: '자기소개',   // 패널 없음. 내용은 아래 ABOUT, 화면은 about.js
   },
   mail: {
     label: '편지함 · 연락처', sign: '연락처',

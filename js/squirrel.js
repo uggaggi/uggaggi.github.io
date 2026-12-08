@@ -125,5 +125,5 @@ export function makeSquirrel() {
   // 누르면 점프하고 도토리 냠
   function poke() { if (hop < 0) hop = 0; nibble = 1; }
 
-  return { root, update, poke, hitMeshes: sq };
+  return { root, update, poke, hitMeshes: sq, parts: { head, hands, acorn } };   // parts: 모자 · 도구를 씌울 자리 (about.js)
 }

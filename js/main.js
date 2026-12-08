@@ -6,6 +6,7 @@ import { SPOTS } from './config.js';
 import { makeShelf } from './bookshelf.js';
 import { makeOS } from './os.js';
 import { makeAcorns } from './acorns.js';
+import { makeAbout } from './about.js';
 
 const $ = id => document.getElementById(id);
 const ui = { link: $('bookLink'), linkA: $('bookA'), near: $('near'), panel: $('panel'), panelBody: $('panelBody'), back: $('back'), tip: $('tip'), bubble: $('bubble'), loader: $('loader') };
@@ -61,6 +62,7 @@ export function start() {
     },
   });
   const putBack = () => shelf.close() || acorns.close();   // 꺼낸 책이나 물건을 제자리로
+  const about = makeAbout({ root: $('about'), onGo: key => goToSpot(key) });   // 액자: 자기소개 (카드의 버튼을 누르면 그 물건으로 걸어감)
   const os = makeOS({ root: $('os'), screenTexture: spots.monitor.screen.material.map, onExit: () => unfocus() });
 
   const sq = makeSquirrel();
@@ -172,7 +174,7 @@ export function start() {
     ui.bubble.classList.add('on');
     clearTimeout(say.t); say.t = setTimeout(() => ui.bubble.classList.remove('on'), sec * 1000);
   }
-  const ARRIVE = { books: '하나 꺼내 보세요 📚', frame: '이게 저예요!', mail: '편지 환영해요 ✉️', hobby: '제가 좋아하는 것들이에요!' };
+  const ARRIVE = { books: '하나 꺼내 보세요 📚', frame: '저희 팀을 소개할게요!', mail: '편지 환영해요 ✉️', hobby: '제가 좋아하는 것들이에요!' };
   const POKE = ['도토리는 제 거예요 🌰', '버그 잡는 중…', '물건 앞에서 Space!', '물건을 눌러 보세요!', '모델 학습 중… 🐿️'];
 
   function focus(key) {
@@ -187,7 +189,8 @@ export function start() {
     ui.tip.classList.remove('on');
     clearTimeout(focus.t);
     focus.t = setTimeout(() => {
-      if (!SPOTS[key].html) return;          // 모니터와 책장은 패널이 없음
+      if (key === 'frame') about.show(true);
+      if (!SPOTS[key].html) return;          // 모니터 · 책장 · 액자 · 도토리는 옆 패널이 없음
       ui.panelBody.innerHTML = SPOTS[key].html();
       ui.panel.className = 'on spot-' + key;
     }, 420);
@@ -200,6 +203,7 @@ export function start() {
     goal.target.copy(HOME_TARGET); goal.dir.copy(HOME_DIR); goal.zoom = 1;
     document.body.classList.remove('focused', 'at-monitor');
     os.show(false);
+    about.show(false);
     ui.panel.className = '';
   }
   function goToSpot(key) {
