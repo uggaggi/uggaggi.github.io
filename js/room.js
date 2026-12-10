@@ -171,6 +171,33 @@ export function buildRoom() {
     steps, width: HW,
   };
 
+  // ---------- 게임 탁자 (도토리 길막기) ----------
+  // 낮은 탁자 위에 9x9 판, 다람쥐 말 둘, 노란 울타리. 누르면 play/로 가는 패널이 뜸
+  const game = new THREE.Group(); game.position.set(-1.9, 0, 2.3); game.rotation.y = Math.PI / 4; room.add(game);
+  box(1.15, 0.08, 1.15, woodDark, 0, 0.42, 0, game);
+  for (const [x, z] of [[-0.48, -0.48], [0.48, -0.48], [-0.48, 0.48], [0.48, 0.48]]) box(0.08, 0.4, 0.08, woodDark, x, 0.2, z, game);
+  const boardTex = canvasTex(256, 256, (g, w) => {
+    g.fillStyle = '#6b3d17'; g.fillRect(0, 0, w, w);
+    const u = (w - 16) / 9;
+    g.fillStyle = '#e9c48a';
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) g.fillRect(8 + c * u + 2, 8 + r * u + 2, u - 4, u - 4);
+    g.fillStyle = '#ffd60a'; g.strokeStyle = '#221a15'; g.lineWidth = 3;
+    for (const [x, y, ww, hh] of [[8 + 2 * u, 8 + 4 * u - 3, 2 * u, 6], [8 + 5 * u - 3, 8 + 2 * u, 6, 2 * u], [8 + 4 * u, 8 + 6 * u - 3, 2 * u, 6]]) { g.fillRect(x, y, ww, hh); g.strokeRect(x, y, ww, hh); }
+  });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.9), [woodDark, woodDark, new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.8 }), woodDark, woodDark, woodDark]);
+  board.position.y = 0.48; board.castShadow = board.receiveShadow = true; game.add(board);
+  for (const [color, x, z] of [[0xe5581c, 0, 0.3], [0x1f5fd0, 0.1, -0.3]]) {
+    const pawn = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 16), M(color, 0.5));
+    pawn.position.set(x, 0.56, z); pawn.castShadow = true; game.add(pawn);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), M(color, 0.5));
+    head.position.set(x, 0.65, z); head.castShadow = true; game.add(head);
+  }
+  block(-2.6, -1.2, 1.6, 3.0);
+  spots.game = {
+    group: game, stand: [-2.85, 3.25],   // 탁자 왼쪽 앞에 서서 패널(오른쪽)을 가리지 않음
+    view: { target: [-1.6, 0.5, 2.0], dir: [1, 0.95, 1], fit: [3.4, 2.8] },
+  };
+
   // 화분 (장식)
   const plant = new THREE.Group(); plant.position.set(-3.35, 0, -3.35); room.add(plant);
   box(0.5, 0.5, 0.5, M(0xc8643a), 0, 0.25, 0, plant);

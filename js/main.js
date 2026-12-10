@@ -174,7 +174,7 @@ export function start() {
     ui.bubble.classList.add('on');
     clearTimeout(say.t); say.t = setTimeout(() => ui.bubble.classList.remove('on'), sec * 1000);
   }
-  const ARRIVE = { books: '하나 꺼내 보세요 📚', frame: '저희 팀을 소개할게요!', mail: '편지 환영해요 ✉️', hobby: '제가 좋아하는 것들이에요!' };
+  const ARRIVE = { books: '하나 꺼내 보세요 📚', frame: '저희 팀을 소개할게요!', mail: '편지 환영해요 ✉️', hobby: '제가 좋아하는 것들이에요!', game: '친구랑 한 판 해요!' };
   const POKE = ['도토리는 제 거예요 🌰', '버그 잡는 중…', '물건 앞에서 Space!', '물건을 눌러 보세요!', '모델 학습 중… 🐿️'];
 
   function focus(key) {

@@ -66,6 +66,10 @@ export const SPOTS = {
     label: '편지함 · 연락처', sign: '연락처',
     html: () => `<div class="tag">CONTACT</div><h3>도토리 하나 들고 놀러 오세요 🌰</h3><p><a href="https://github.com/uggaggi">github.com/uggaggi</a></p>`,
   },
+  game: {
+    label: '게임판 · 도토리 길막기', sign: '게임',
+    html: () => `<div class="tag">GAME</div><h3>도토리 길막기 🌰</h3><p>친구랑 2명 · 4명, 먼저 온 순서대로</p><a class="go" href="play/">한 판 하러 가기 →</a>`,
+  },
   hobby: {
     label: '도토리 · 취미', sign: '취미',   // 패널 없음. 목록은 위 HOBBIES, 물건 그림은 acorns.js
   },
