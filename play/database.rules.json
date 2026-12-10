@@ -1,0 +1,34 @@
+{
+  "rules": {
+    "lobby": {
+      "$n": {
+        ".read": "$n === '2' || $n === '4'",
+        ".write": "$n === '2' || $n === '4'",
+        "$id": { ".validate": "$id.length <= 12 && newData.isNumber()" }
+      }
+    },
+    "guests": {
+      ".read": true,
+      ".indexOn": ["at"],
+      "$id": {
+        ".write": "$id.length <= 12",
+        "at": { ".validate": "newData.isNumber()" },
+        "room": { ".validate": "newData.isString() && newData.val().length <= 30" },
+        "$other": { ".validate": false }
+      }
+    },
+    "rooms": {
+      ".read": true,
+      ".indexOn": ["ts"],
+      "$room": {
+        ".write": true,
+        "n": { ".validate": "newData.val() === 2 || newData.val() === 4" },
+        "ids": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "state": { ".validate": "newData.isString() && newData.val().length <= 4000" },
+        "ts": { ".validate": "newData.isNumber()" },
+        "on": { "$id": { ".validate": "newData.isBoolean()" } },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
