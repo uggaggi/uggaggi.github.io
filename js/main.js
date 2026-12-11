@@ -214,6 +214,8 @@ export function start() {
     walk(x, z);
   }
   function walk(x, z) {
+    const p = { x, z }; collide(p);             // 가구 안쪽을 찍어도 닿을 수 있는 가장자리로 (제자리걸음 방지)
+    x = p.x; z = p.z;
     walkTo = new THREE.Vector2(x, z);
     stuckT = 0; lastDist = Infinity;
     marker.position.set(x, 0.02, z); marker.material.opacity = 1;
@@ -437,9 +439,25 @@ export function start() {
     const moving = v.lengthSq() > 0;
     if (moving) {
       const sp = 2.3 * dt;
-      pos.x += v.x * sp; pos.z += v.y * sp;
-      collide(pos);
-      heading = Math.atan2(v.x, v.y);
+      let p = { x: pos.x + v.x * sp, z: pos.z + v.y * sp };
+      collide(p);
+      // 찍은 곳으로 걷다가 가구에 막히면: 밀려서 조금씩 기어가지 말고, 가구 가장자리를 따라 제 속도로 돌아간다
+      if (walkTo && Math.hypot(p.x - pos.x, p.z - pos.z) < sp * 0.7) {
+        const dx = walkTo.x - pos.x, dz = walkTo.y - pos.z;
+        let best = null, bd = Infinity;
+        for (const [ax, az] of [[Math.sign(dx), 0], [0, Math.sign(dz)]]) {
+          if (!ax && !az) continue;
+          const q = { x: pos.x + ax * sp, z: pos.z + az * sp };
+          collide(q);
+          if (Math.hypot(q.x - pos.x, q.z - pos.z) < sp * 0.7) continue;
+          const d = Math.hypot(walkTo.x - q.x, walkTo.y - q.z);
+          if (d < bd) { bd = d; best = q; }
+        }
+        if (best) p = best;
+      }
+      const mx = p.x - pos.x, mz = p.z - pos.z;
+      pos.x = p.x; pos.z = p.z;
+      heading = walkTo && (mx || mz) ? Math.atan2(mx, mz) : Math.atan2(v.x, v.y);   // 돌아갈 때는 가는 쪽을 봄
     }
     sq.root.rotation.y = lerpAngle(sq.root.rotation.y, heading, Math.min(1, dt * 10));
     sq.update(dt, moving);

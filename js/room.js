@@ -194,7 +194,7 @@ export function buildRoom() {
   }
   block(-2.6, -1.2, 1.6, 3.0);
   spots.game = {
-    group: game, stand: [-2.85, 3.25],   // 탁자 왼쪽 앞에 서서 패널(오른쪽)을 가리지 않음
+    group: game, stand: [-3.1, 3.45],   // 탁자 왼쪽 앞에 서서 패널(오른쪽)을 가리지 않음
     view: { target: [-1.6, 0.5, 2.0], dir: [1, 0.95, 1], fit: [3.4, 2.8] },
   };
 
