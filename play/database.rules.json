@@ -2,8 +2,8 @@
   "rules": {
     "lobby": {
       "$n": {
-        ".read": "$n === '2' || $n === '4'",
-        ".write": "$n === '2' || $n === '4'",
+        ".read": "$n === '2' || $n === '3' || $n === '4'",
+        ".write": "$n === '2' || $n === '3' || $n === '4'",
         "$id": { ".validate": "$id.length <= 12 && newData.isNumber()" }
       }
     },
@@ -22,7 +22,7 @@
       ".indexOn": ["ts"],
       "$room": {
         ".write": true,
-        "n": { ".validate": "newData.val() === 2 || newData.val() === 4" },
+        "n": { ".validate": "newData.val() === 2 || newData.val() === 3 || newData.val() === 4" },
         "ids": { ".validate": "newData.isString() && newData.val().length <= 60" },
         "state": { ".validate": "newData.isString() && newData.val().length <= 4000" },
         "ts": { ".validate": "newData.isNumber()" },

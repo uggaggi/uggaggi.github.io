@@ -1,6 +1,7 @@
 // 도토리 길막기 규칙. 화면 없이 상태만 다룬다 (온라인으로 붙일 때도 그대로 씀).
 // 판 9x9. 내 차례에 한 칸 가거나, 울타리(두 칸 길이)를 하나 세운다.
 // 2명: 맞은편 끝에 먼저 닿으면 이긴다 · 4명: 가운데 칸(황금 도토리)에 먼저 닿으면 이긴다.
+// 3명: 4인 판에 컴퓨터 다람쥐(bot)를 하나 넣는다. 컴퓨터는 앞서가는 사람을 막는다 (botMove).
 // 울타리는 누구의 길도 완전히 막을 수 없다.
 // 상태는 JSON 그대로 주고받을 수 있게 숫자와 배열만 쓴다.
 
@@ -15,14 +16,19 @@ const SEATS = {
   right: { r: 4, c: 8, goal: { c: 0 } },
 };
 
+export const BOT_COLOR = '#3a3532';
+
 export function newGame(n) {
-  const seats = n === 4 ? ['bottom', 'left', 'top', 'right'] : ['bottom', 'top'];
-  const walls = n === 4 ? 5 : 10;
+  const four = n >= 3;
+  const seats = four ? ['bottom', 'left', 'top', 'right'] : ['bottom', 'top'];
+  const walls = four ? 5 : 10;
+  const players = seats.map((s, i) => ({ ...SEATS[s], ...(four ? { goal: { mid: 1 } } : {}), seat: s, walls, color: COLORS[i], out: false }));
+  if (n === 3) Object.assign(players[3], { bot: true, color: BOT_COLOR });   // 마지막 자리(오른쪽)가 컴퓨터
   return {
     n,
-    players: seats.map((s, i) => ({ ...SEATS[s], ...(n === 4 ? { goal: { mid: 1 } } : {}), seat: s, walls, color: COLORS[i], out: false })),
+    players,
     h: [], v: [],                      // 울타리 자리 "r,c" (r, c는 0~7: 칸 네 개가 만나는 점)
-    turn: 0,
+    turn: Math.floor(Math.random() * players.length),   // 먼저 두는 다람쥐는 제비뽑기 (먼저 들어온 사람이 늘 먼저 두지 않게)
     winner: -1,
   };
 }
@@ -61,22 +67,26 @@ export function moves(s) {
   return out;
 }
 
-// 이 다람쥐가 끝까지 갈 길이 남았나 (다른 다람쥐는 무시)
-function hasPath(s, p) {
-  const seen = new Set([p.r * N + p.c]);
-  const q = [[p.r, p.c]];
-  while (q.length) {
-    const [r, c] = q.shift();
-    if (atGoal(p, r, c)) return true;
-    for (const [dr, dc] of DIRS) {
-      const nr = r + dr, nc = c + dc;
-      if (!inside(nr, nc) || blocked(s, r, c, dr, dc) || seen.has(nr * N + nc)) continue;
-      seen.add(nr * N + nc);
-      q.push([nr, nc]);
+// (r,c)에서 이 다람쥐의 도착까지 몇 칸인가 (다른 다람쥐는 무시). 길이 없으면 Infinity
+export function dist(s, p, r = p.r, c = p.c) {
+  const seen = new Set([r * N + c]);
+  let q = [[r, c]];
+  for (let d = 0; q.length; d++) {
+    const nq = [];
+    for (const [cr, cc] of q) {
+      if (atGoal(p, cr, cc)) return d;
+      for (const [dr, dc] of DIRS) {
+        const nr = cr + dr, nc = cc + dc;
+        if (!inside(nr, nc) || blocked(s, cr, cc, dr, dc) || seen.has(nr * N + nc)) continue;
+        seen.add(nr * N + nc);
+        nq.push([nr, nc]);
+      }
     }
+    q = nq;
   }
-  return false;
+  return Infinity;
 }
+const hasPath = (s, p) => dist(s, p) < Infinity;
 
 // 울타리를 여기 세울 수 있나. o: 'h'(가로) | 'v'(세로)
 export function canWall(s, o, r, c) {
@@ -94,7 +104,9 @@ export function play(s, a) {
   if (s.winner >= 0) return null;
   const t = structuredClone(s);
   const me = t.players[t.turn];
-  if (a.t === 'm') {
+  if (a.t === 'p') {                     // 갈 곳도 울타리도 없을 때만 쉬기
+    if (moves(s).length || me.walls > 0) return null;
+  } else if (a.t === 'm') {
     if (!moves(s).some(([r, c]) => r === a.r && c === a.c)) return null;
     me.r = a.r; me.c = a.c;
     if (atGoal(me, a.r, a.c)) { t.winner = t.turn; return t; }
@@ -113,10 +125,45 @@ export function leave(s, i) {
   t.players[i].out = true;
   const left = t.players.map((p, k) => k).filter(k => !t.players[k].out);
   if (left.length === 1) t.winner = left[0];
+  else if (left.every(k => t.players[k].bot)) t.winner = left[0];   // 사람이 다 나가면 컴퓨터 승
   else if (t.turn === i) next(t);
   return t;
 }
 
 function next(t) {
   do t.turn = (t.turn + 1) % t.players.length; while (t.players[t.turn].out);
+}
+
+// 컴퓨터 머리. 지금 차례인 다람쥐(컴퓨터)가 둘 수를 고른다.
+// 1) 나보다 가운데에 가깝거나 같은 사람이 있고 울타리가 남았으면,
+//    가능한 울타리를 다 세워 보고 "그 사람은 가장 많이 돌아가고 나는 덜 돌아가는" 자리에 세운다.
+// 2) 아니면(또는 막아도 1칸도 안 늘면) 가장 짧은 길로 한 칸 간다.
+export function botMove(s) {
+  const i = s.turn, me = s.players[i];
+  const mine = dist(s, me);
+  const rivals = s.players.map((p, k) => k).filter(k => k !== i && !s.players[k].out);
+  const d = Object.fromEntries(rivals.map(k => [k, dist(s, s.players[k])]));
+  const lead = rivals.reduce((a, b) => (d[b] < d[a] ? b : a), rivals[0]);
+
+  if (me.walls > 0 && rivals.length && d[lead] <= mine) {
+    let best = null, bestScore = 0;
+    for (const o of ['h', 'v']) for (let r = 0; r < N - 1; r++) for (let c = 0; c < N - 1; c++) {
+      if (!canWall(s, o, r, c)) continue;
+      const t = { ...s, [o]: [...s[o], r + ',' + c] };
+      let score = (dist(t, s.players[lead]) - d[lead]) * 2 - (dist(t, me) - mine) * 1.5;
+      for (const k of rivals) if (k !== lead) score += (dist(t, s.players[k]) - d[k]) * 0.4;
+      score += Math.random() * 0.1;                     // 같은 점수면 아무거나
+      if (score > bestScore) { bestScore = score; best = { t: 'w', o, r, c }; }
+    }
+    if (best && bestScore >= 2) return best;             // 앞선 사람을 1칸 이상 돌게 할 때만
+  }
+
+  const opts = moves(s);
+  if (!opts.length) return { t: 'p' };
+  let pick = opts[0], pd = Infinity;
+  for (const [r, c] of opts) {
+    const v = dist(s, me, r, c) + Math.random() * 0.1;
+    if (v < pd) { pd = v; pick = [r, c]; }
+  }
+  return { t: 'm', r: pick[0], c: pick[1] };
 }

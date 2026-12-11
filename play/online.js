@@ -7,7 +7,7 @@
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getDatabase, ref, set, get, update, remove, push, onValue, onDisconnect, runTransaction, query, orderByChild, endAt, limitToLast } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
-import { newGame, play, leave } from './rules.js';
+import { newGame, play, leave, botMove } from './rules.js';
 
 const db = getDatabase(initializeApp({
   apiKey: 'AIzaSyBUF5oQzzJzYC4Yor533a34KFoK-Vl9MnM',
@@ -21,8 +21,9 @@ const me = Math.random().toString(36).slice(2, 10);
 let H = {};                 // 화면 쪽 알림: onCount(k, n) · onStart({ seat, n }) · onState(s) · onError(msg)
 let subs = [], timer = 0;
 let room = null, seat = -1, stateRef = null, online = {}, lobbyN = 0, done = false;
+let ids = [], last = null, botT = 0;   // 3명 판의 컴퓨터는 접속한 사람 중 맨 앞 자리 브라우저가 대신 둔다
 
-const stop = () => { subs.forEach(f => f()); subs = []; clearInterval(timer); };
+const stop = () => { subs.forEach(f => f()); subs = []; clearInterval(timer); clearTimeout(botT); };
 const fail = e => { console.error(e); H.onError?.('연결이 안 돼요 · 잠시 뒤 다시 해 보세요'); };
 
 export function connect(handlers) { H = handlers; }
@@ -72,8 +73,9 @@ async function enter(key) {
   if (room === key) return;
   const info = (await get(ref(db, `rooms/${key}`))).val();
   if (!info) return;
-  const ids = info.ids.split(',');
-  if (!ids.includes(me)) return;
+  const list = info.ids.split(',');
+  if (!list.includes(me)) return;
+  ids = list;
   stop();
   room = key; seat = ids.indexOf(me); done = false; online = {};
   remove(ref(db, `lobby/${lobbyN}/${me}`));
@@ -86,8 +88,9 @@ async function enter(key) {
   subs.push(onValue(stateRef, s => {
     if (!s.exists()) return;
     const st = JSON.parse(s.val());
-    done = st.winner >= 0;
+    done = st.winner >= 0; last = st;
     H.onState?.(st);
+    driveBot();
   }));
 
   // 나간 사람은 판에서 뺀다. 한 번도 안 들어온 사람은 10초 기다린다
@@ -96,7 +99,7 @@ async function enter(key) {
     if (online[id]) seen.add(id);
     else if (seen.has(id) || Date.now() - t0 > 10000) kick(i);
   });
-  subs.push(onValue(ref(db, `rooms/${key}/on`), s => { online = s.val() || {}; check(); }));
+  subs.push(onValue(ref(db, `rooms/${key}/on`), s => { online = s.val() || {}; check(); driveBot(); }));
   timer = setInterval(check, 3000);
 }
 
@@ -105,6 +108,14 @@ const change = f => runTransaction(stateRef, cur => {
   const t = f(JSON.parse(cur));
   return t ? JSON.stringify(t) : undefined;
 });
+
+// 컴퓨터 차례면 잠깐 뜸을 들인 뒤 한 수. 두 브라우저가 동시에 해도 트랜잭션이 하나만 받아 준다
+function driveBot() {
+  clearTimeout(botT);
+  if (!last || last.winner >= 0 || !last.players[last.turn].bot) return;
+  if (ids.find(id => online[id]) !== me) return;
+  botT = setTimeout(() => change(s => (s.winner < 0 && s.players[s.turn].bot ? play(s, botMove(s)) : null)).catch(() => {}), 900);
+}
 
 function kick(i) {
   change(s => (s.winner < 0 && !s.players[i].out ? leave(s, i) : null)).catch(() => {});
@@ -147,5 +158,5 @@ export async function quit() {
     if (done || !others) await remove(ref(db, `rooms/${room}`)).catch(() => {});
     else await remove(ref(db, `rooms/${room}/on/${me}`)).catch(() => {});
   }
-  room = null; seat = -1; stateRef = null; online = {};
+  room = null; seat = -1; stateRef = null; online = {}; ids = []; last = null;
 }

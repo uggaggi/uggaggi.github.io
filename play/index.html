@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>도토리 길막기 · uggaggi의 세상</title>
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <style>
     :root { --bg: #fbf5ec; --ink: #221a15; --sub: #6f625a; --accent: #e5581c; --wood: #9a5a24; }
@@ -24,9 +27,12 @@
     #start { justify-content: center; gap: 26px; padding: 0 16px 40px; }
     #start h2 { font-size: clamp(34px, 9vw, 60px); letter-spacing: -0.04em; }
     #start h2 span { color: var(--accent); }
-    .count { display: flex; gap: 16px; }
-    .count button { width: 150px; padding: 18px 0; border: 3px solid var(--ink); border-radius: 18px; background: var(--accent); color: #fff; font-size: 30px; font-weight: 800; box-shadow: 6px 6px 0 var(--ink); transition: transform .1s; }
-    .count button:nth-child(2) { background: #1f5fd0; }
+    .count { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+    .count button { width: 140px; padding: 18px 0; border: 3px solid var(--ink); border-radius: 18px; background: var(--accent); color: #fff; font-size: 30px; font-weight: 800; box-shadow: 6px 6px 0 var(--ink); transition: transform .1s; }
+    .count button.three { background: #2f9a3f; }
+    .count button.four { background: #1f5fd0; }
+    .count button.solo { background: var(--ink); box-shadow: 6px 6px 0 var(--accent); }
+    .count button.solo:hover { box-shadow: 8px 8px 0 var(--accent); }
     .count button:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--ink); }
     .count button small { display: block; font-size: 14px; font-weight: 700; opacity: .9; }
     .sub { color: var(--sub); font-weight: 700; font-size: 17px; margin-bottom: -12px; }
@@ -45,7 +51,7 @@
     #err { color: #d12; font-weight: 800; min-height: 20px; }
 
     /* 게임 화면 */
-    #game { gap: 12px; padding: 0 10px 18px; }
+    #game { gap: 10px; padding: 0 0 18px; }
     #turn { font-size: clamp(22px, 6vw, 32px); font-weight: 800; letter-spacing: -0.03em; }
     #who { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
     #who div { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 6px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; font-weight: 700; font-size: 14px; opacity: .5; }
@@ -53,32 +59,34 @@
     #who div.out { text-decoration: line-through; opacity: .3; }
     #who i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font-style: normal; font-size: 12px; }
 
-    #wrap { position: relative; padding: 12px; background: #6b3d17; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 6px 6px 0 var(--ink); }
-    #board { position: relative; width: var(--S); height: var(--S); touch-action: none; }
-    .goal { position: absolute; border-radius: 4px; }
-    .cell { position: absolute; background: #e9c48a; border-radius: 6px; }
-    .cell.go { background: #ffe1a1; cursor: pointer; }
-    .cell.mid { background: #ffd60a; box-shadow: 0 0 0 3px var(--ink) inset; display: grid; place-items: center; }
-    .cell.go::after { content: ""; position: absolute; inset: 32%; border-radius: 50%; background: var(--c); opacity: .55; }
-    .cell.go:hover::after { opacity: 1; }
-    .pawn { position: absolute; border-radius: 50%; border: 3px solid var(--ink); display: grid; place-items: center; pointer-events: none; transition: left .2s, top .2s; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
-    .pawn.now { animation: hop .7s ease-in-out infinite alternate; }
-    @keyframes hop { to { transform: translateY(-14%); } }
-    .fence { position: absolute; z-index: 2; background: #ffd60a; border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 3px 0 var(--ink); pointer-events: none; }
-    .fence.ghost { opacity: .75; background: var(--c); }
-    .fence.bad { background: #888; opacity: .4; }
+    /* 3D 판: 남은 높이를 다 씀 */
+    #stage { position: relative; width: 100%; flex: 1 1 0; min-height: 300px;
+      -webkit-mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); }
+    #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
-    #tools { display: flex; gap: 10px; }
+    #tools { display: flex; gap: 8px; padding: 0 8px; }
+    #tools button { white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
+    #tools .bar { display: inline-block; width: 20px; height: 6px; border-radius: 2px; background: #2b3a67; }
+    #tools .bar.v { width: 6px; height: 20px; }
+    #tools button.on .bar { background: #fff; }
+    @media (max-width: 480px) { #tools button { padding: 10px 11px !important; font-size: 16px !important; gap: 5px; } }
     #backWait { display: none; padding: 8px 16px; border: 3px solid var(--ink); border-radius: 999px; background: #fff; font-size: 15px; font-weight: 800; box-shadow: 3px 3px 0 var(--ink); }
     body.watching #backWait { display: block; }
     body.watching #tools { display: none; }
+    /* 폰: 울타리 미리보기가 있으면 방향 · 세우기 버튼 */
+    #place { display: none; gap: 8px; padding: 0 8px; }
+    body.placing #place { display: flex; }
+    body.placing #tools { display: none; }   /* 같은 자리에 바꿔 끼워서 판이 움직이지 않게 */
+    #place button { padding: 12px 16px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; font-size: 18px; font-weight: 800; box-shadow: 4px 4px 0 var(--ink); white-space: nowrap; }
+    @media (max-width: 480px) { #place button { padding: 10px 11px; font-size: 16px; } }
+    #pOk { background: #2f9a3f !important; color: #fff; }
+    #pOk:disabled { background: #b9b2a9 !important; color: #fff; box-shadow: none; }
     #watch { background: #2f9a3f !important; color: #fff; box-shadow: 4px 4px 0 var(--ink); }
-    #tools button { padding: 12px 20px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; font-size: 18px; font-weight: 800; box-shadow: 4px 4px 0 var(--ink); }
+    #tools button { padding: 12px 16px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; font-size: 18px; font-weight: 800; box-shadow: 4px 4px 0 var(--ink); }
     #tools button.on { background: var(--ink); color: #fff; }
     #tools button:disabled { opacity: .35; cursor: default; }
     #giveup { background: #ece6df !important; color: var(--sub); box-shadow: 4px 4px 0 #b9a995 !important; border-color: #b9a995 !important; }
     #giveup.sure { background: #d12 !important; color: #fff; border-color: var(--ink) !important; box-shadow: 4px 4px 0 var(--ink) !important; }
-    .pawn.out { background: #a8a29e !important; filter: grayscale(1); opacity: .85; }
     #tools small { font-weight: 700; margin-left: 4px; }
     #note { min-height: 20px; color: var(--sub); font-weight: 600; font-size: 14px; }
 
@@ -99,8 +107,10 @@
     <h2>도토리 <span>길막기</span></h2>
     <p class="sub">먼저 온 순서대로 친구랑 매칭</p>
     <div class="count">
+      <button id="solo" class="solo">1명<small>vs 🤖 고수</small></button>
       <button data-n="2" data-on="1">2명<small>울타리 10개씩</small></button>
-      <button data-n="4" data-on="1">4명<small>울타리 5개씩</small></button>
+      <button data-n="3" data-on="1" class="three">3명<small>+ 🤖 컴퓨터</small></button>
+      <button data-n="4" data-on="1" class="four">4명<small>울타리 5개씩</small></button>
     </div>
   </section>
 
@@ -118,47 +128,50 @@
     <button id="backWait"></button>
     <div id="turn"></div>
     <div id="who"></div>
-    <div id="wrap"><div id="board"></div></div>
+    <div id="stage"><canvas id="cv"></canvas></div>
     <div id="tools">
       <button id="mMove" class="on">🐾 이동</button>
-      <button id="mWall">🪵 울타리<small></small></button>
+      <button id="mH" title="가로 울타리 (R · 오른쪽 클릭: 돌리기)"><i class="bar"></i>가로</button>
+      <button id="mV" title="세로 울타리 (R · 오른쪽 클릭: 돌리기)"><i class="bar v"></i>세로</button>
       <button id="giveup">🏳️ 기권</button>
     </div>
+    <div id="place"><button id="pNo">✕</button><button id="pRot">🔄 방향</button><button id="pOk">✅ 여기 세우기</button></div>
     <div id="note"></div>
   </section>
 
   <div id="win"><div><h2></h2><p><button id="again">한 판 더</button><button id="home">처음으로</button></p></div></div>
 
   <script type="module">
-    import { N, MID, COLORS, moves, canWall, play, leave } from './rules.js';
+    import { N, COLORS, BOT_COLOR, newGame, moves, canWall, play, leave, botMove } from './rules.js';
+    import { expertMove } from './ai.js';
+    import { createBoard3D } from './board3d.js';
 
     const $ = id => document.getElementById(id);
-    const board = $('board');
-    const name = i => '다람쥐' + (i + 1);
-    let s = null, mode = 'move', ghost = null, unit = 0;
+    const name = i => (s?.players[i]?.bot ? (s.solo ? '고수' : '컴퓨터') : '다람쥐' + (i + 1));
+    const face = p => (p.bot ? '🤖' : '🐿️');
+    let s = null, mode = 'move', ghost = null;
     let net = null, seat = -1;           // 온라인이면 net = online.js, seat = 내 자리
 
-    function size() {
-      const S = Math.max(240, Math.floor(Math.min(innerWidth - 50, innerHeight - 260, 600)));
-      document.documentElement.style.setProperty('--S', S + 'px');
-      unit = S / N;
-    }
+    const b3 = createBoard3D($('cv'), pick);
+    const fresh = () => b3.fresh();   // 새 판: 비교할 이전 판 없음 (점프 · 벽 떨어지기 안 함)
     function show(id) {
       for (const el of document.querySelectorAll('.screen')) el.classList.toggle('on', el.id === id);
+      b3.active(id === 'game');
       $('win').classList.remove('on');
     }
 
     // 온라인: 줄 서기 → 다 차면 게임
     async function seek(n) {
+      solo = false; clearTimeout(aiT);
       show('wait'); $('err').textContent = ''; seats(1, n);
       if (!net) {
         net = await import('./online.js');
         net.connect({
           onCount: (k, n) => { seats(k, n); queue = `${k}/${n}`; $('backWait').textContent = `← 기다리는 화면 (${queue})`; },
           onError: msg => { $('err').textContent = msg; },
-          onStart: info => { endWatch(); net.unlive(); seat = info.seat; s = null; show('game'); },
+          onStart: info => { if (solo) return; endWatch(); net.unlive(); seat = info.seat; s = null; fresh(); show('game'); },
           onState: st => {
-            if (watching) return;
+            if (watching || solo) return;
             if (!s || s.turn !== st.turn) { mode = 'move'; ghost = null; }
             const won = st.winner >= 0 && (!s || s.winner < 0);
             s = st; draw();
@@ -179,7 +192,7 @@
     // 구경: 판을 크게 보여 주기만 하고 손댈 수 없음. 그 판이 끝나면 다음 판으로, 없으면 기다리는 화면으로
     let lives = [], watching = null, queue = '', nextT = 0;
     function watch(key) {
-      watching = key; seat = -1; mode = 'move'; ghost = null;
+      watching = key; seat = -1; mode = 'move'; ghost = null; fresh();
       document.body.classList.add('watching');
       show('game'); follow();
     }
@@ -187,7 +200,7 @@
       const g = lives.find(x => x.key === watching);
       if (!g) {
         const nx = lives.find(x => x.state.winner < 0);
-        if (nx) { watching = nx.key; s = nx.state; } else { endWatch(); show('wait'); return; }
+        if (nx) { watching = nx.key; s = nx.state; fresh(); } else { endWatch(); show('wait'); return; }
       } else s = g.state;
       draw();
       if (s.winner >= 0 && !nextT) {
@@ -197,142 +210,143 @@
     }
     function endWatch() { watching = null; s = null; clearTimeout(nextT); nextT = 0; document.body.classList.remove('watching'); }
     function seats(k, n) {
-      $('seats').innerHTML = Array.from({ length: n }, (_, i) => i < k ? `<i class="in" style="--c:${COLORS[i]}">🐿️</i>` : '<i>?</i>').join('');
+      $('seats').innerHTML = Array.from({ length: n }, (_, i) => i < k ? `<i class="in" style="--c:${COLORS[i]}">🐿️</i>` : '<i>?</i>').join('')
+        + (n === 3 ? `<i class="in" style="--c:${BOT_COLOR}">🤖</i>` : '');   // 3명이면 컴퓨터 자리는 처음부터 참
     }
 
-    const mine = () => s && s.winner < 0 && (!net || s.turn === seat);
-
-    function put(el, x, y, w, h) { Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); return el; }
-    function make(cls) { const el = document.createElement('div'); el.className = cls; board.appendChild(el); return el; }
-
-    function fenceBox(o, r, c) {
-      const g = unit * 0.3;   // 울타리 두께: 틈보다 조금 굵게
-      return o === 'h'
-        ? [c * unit + g / 2, (r + 1) * unit - g / 2, 2 * unit - g, g]
-        : [(c + 1) * unit - g / 2, r * unit + g / 2, g, 2 * unit - g];
-    }
+    const mine = () => s && s.winner < 0 && seat >= 0 && s.turn === seat;
+    const online = () => !!net && !solo;
 
     function draw() {
       if (!s) return;
-      board.innerHTML = '';
-      const g = unit * 0.2, now = s.players[s.turn];
-
-      // 도착하는 쪽에 색 띠
-      s.players.forEach(p => {
-        if (p.out || p.goal.mid) return;   // 기권한 다람쥐 · 4명(가운데가 도착)은 띠 없음
-        const el = make('goal'), t = 7, S = unit * N;
-        el.style.background = p.color;
-        if (p.goal.r === 0) put(el, 0, -t - 3, S, t);
-        if (p.goal.r === 8) put(el, 0, S + 3, S, t);
-        if (p.goal.c === 0) put(el, -t - 3, 0, t, S);
-        if (p.goal.c === 8) put(el, S + 3, 0, t, S);
-      });
-
-      const go = mine() && mode === 'move' ? moves(s) : [];
-      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-        const el = put(make('cell'), c * unit + g / 2, r * unit + g / 2, unit - g, unit - g);
-        if (s.n === 4 && r === MID && c === MID) { el.classList.add('mid'); el.textContent = '🌰'; el.style.fontSize = unit * 0.45 + 'px'; }
-        if (go.some(([a, b]) => a === r && b === c)) {
-          el.classList.add('go');
-          el.style.setProperty('--c', now.color);
-          el.onclick = () => turn({ t: 'm', r, c });
-        }
-      }
-      for (const o of ['h', 'v']) s[o].forEach(k => { const [r, c] = k.split(',').map(Number); put(make('fence'), ...fenceBox(o, r, c)); });
-      s.players.forEach((p, i) => {
-        const d = unit * 0.78, el = put(make('pawn' + (p.out ? ' out' : i === s.turn && s.winner < 0 ? ' now' : '')), p.c * unit + (unit - d) / 2, p.r * unit + (unit - d) / 2, d, d);
-        el.style.background = p.color; el.style.fontSize = d * 0.5 + 'px'; el.textContent = '🐿️';
-      });
-      if (ghost) {
-        const el = put(make('fence ghost' + (ghost.ok ? '' : ' bad')), ...fenceBox(ghost.o, ghost.r, ghost.c));
-        el.style.setProperty('--c', now.color);
-      }
+      const now = s.players[s.turn];
+      b3.render(s, { go: mine() && mode === 'move' ? moves(s) : [], ghost: walling() ? ghost : null, color: now.color, pick: !mine() ? null : walling() ? 'wall' : 'move' });
 
       const who = i => `<span style="color:${s.players[i].color}">${i === seat ? '나' : name(i)}</span>`;
-      $('turn').innerHTML = watching ? `👀 구경 중 · ${who(s.turn)} 차례` : net && s.turn === seat ? `<span style="color:${now.color}">내 차례!</span>` : `${who(s.turn)} 차례`;
-      $('who').innerHTML = s.players.map((p, i) => `<div class="${i === s.turn ? 'now' : ''}${p.out ? ' out' : ''}"><i style="background:${p.color}">🐿️</i>${i === seat ? '나' : name(i)} · 🪵${p.walls}</div>`).join('');
+      $('turn').innerHTML = watching ? `👀 구경 중 · ${who(s.turn)} 차례` : seat >= 0 && s.turn === seat ? `<span style="color:${now.color}">내 차례!</span>` : `${who(s.turn)} 차례`;
+      $('who').innerHTML = s.players.map((p, i) => `<div class="${i === s.turn ? 'now' : ''}${p.out ? ' out' : ''}"><i style="background:${p.color}">${face(p)}</i>${i === seat ? '나' : name(i)} · 🪵${p.walls}</div>`).join('');
       $('mMove').classList.toggle('on', mode === 'move');
-      $('mWall').classList.toggle('on', mode === 'wall');
+      $('mH').classList.toggle('on', mode === 'h');
+      $('mV').classList.toggle('on', mode === 'v');
       $('mMove').disabled = !mine();
-      $('mWall').disabled = !mine() || now.walls <= 0;
-      $('mWall').querySelector('small').textContent = net && seat >= 0 ? s.players[seat].walls : now.walls;
-      const gone = net && s.players[seat]?.out;
+      $('mH').disabled = $('mV').disabled = !mine() || now.walls <= 0;
+      document.body.classList.toggle('placing', walling() && !!ghost && touchUI && mine());
+      $('pOk').disabled = !ghost?.ok;
+      $('pOk').textContent = ghost && !ghost.ok ? '여기는 못 세워요' : '✅ 여기 세우기';
+      const gone = online() && s.players[seat]?.out;
       const gb = $('giveup');
       if (!gb.classList.contains('sure')) gb.textContent = gone ? '🚪 나가기' : '🏳️ 기권';
       gb.disabled = s.winner >= 0;
       if (watching) return;
-      $('note').textContent = gone && s.winner < 0 ? '기권했어요 · 구경 중' : !mine() && s.winner < 0 ? '기다리는 중…' : mode === 'wall' ? '울타리 세울 틈을 눌러요' : '';
+      $('note').textContent = gone && s.winner < 0 ? '기권했어요 · 구경 중' : !mine() && s.winner < 0 ? (s.solo ? '🤖 고수가 생각 중…' : '기다리는 중…') : walling() ? `🪵 ${now.walls}개 남음 · ` + (coarse.matches ? '판을 눌러 자리를 고르고 ✅' : '세울 곳을 눌러요 (R · 오른쪽 클릭: 방향 바꾸기)') : '';
     }
 
     function turn(a) {
       if (!mine()) return;
-      if (net) { net.act(a); mode = 'move'; ghost = null; return; }   // 판은 서버에서 돌아오면 그림
+      if (online()) { net.act(a); mode = 'move'; ghost = null; return; }   // 판은 서버에서 돌아오면 그림
       const t = play(s, a);
       if (!t) return;
       s = t; mode = 'move'; ghost = null;
       draw();
-      if (s.winner >= 0) win();
+      if (s.winner >= 0) win(); else think();
+    }
+
+    // 1인 플레이: 나(아래) vs 고수 컴퓨터(위). 판은 이 브라우저에서만 돈다 (서버 안 씀)
+    let solo = false, aiT = 0, trail = [];   // trail: 고수가 최근에 서 있던 칸 (왔다갔다 방지)
+    function startSolo() {
+      solo = true; endWatch(); clearTimeout(aiT); seat = 0; mode = 'move'; ghost = null;
+      s = newGame(2); s.solo = true; trail = [];
+      Object.assign(s.players[1], { bot: true, color: BOT_COLOR });
+      fresh(); show('game'); draw();
+      think();   // 제비뽑기로 고수가 먼저면 바로 생각
+    }
+    function think() {
+      clearTimeout(aiT);
+      if (!solo || !s || s.winner >= 0 || !s.players[s.turn].bot) return;
+      aiT = setTimeout(() => {   // 내 다람쥐가 다 뛴 뒤에 생각 시작
+        if (!solo || !s || s.winner >= 0) return;
+        const b = s.players[s.turn];
+        const t = play(s, expertMove(s, 900, trail)) || play(s, botMove(s));
+        trail = [...trail, b.r + ',' + b.c].slice(-4);
+        if (!t) return;
+        s = t; draw();
+        if (s.winner >= 0) win();
+      }, 550);
     }
 
     function win() {
       const w = s.winner;
-      $('win').querySelector('h2').innerHTML = net && w === seat ? '🎉 내가 이겼다!' : `🎉 <span style="color:${s.players[w].color}">${name(w)}</span> 승리!`;
+      $('win').querySelector('h2').innerHTML = w === seat ? '🎉 내가 이겼다!' : `🎉 <span style="color:${s.players[w].color}">${name(w)}</span> 승리!`;
       setTimeout(() => $('win').classList.add('on'), 350);
     }
 
-    // 울타리: 누른 곳에서 가장 가까운 틈 (가로 · 세로 중 더 가까운 쪽)
-    function nearest(e) {
-      const b = board.getBoundingClientRect();
-      const x = (e.clientX - b.left) / unit, y = (e.clientY - b.top) / unit;
-      const ry = Math.round(y), rx = Math.round(x);
-      const okY = ry >= 1 && ry <= N - 1, okX = rx >= 1 && rx <= N - 1;
-      if (!okY && !okX) return null;
-      const clamp = v => Math.max(0, Math.min(N - 2, v));
-      const o = okY && (!okX || Math.abs(y - ry) <= Math.abs(x - rx)) ? 'h' : 'v';
-      // 울타리 가운데 = 가장 가까운 꼭짓점
-      const f = o === 'h' ? { o, r: ry - 1, c: clamp(rx - 1) } : { o, r: clamp(ry - 1), c: rx - 1 };
+    // 울타리: 방향은 버튼으로 정하고(가로 · 세로), 자리는 누른 곳에서 가장 가까운 교차점 (울타리 가운데)
+    const walling = () => mode === 'h' || mode === 'v';
+    function nearest(x, y) {
+      const k = v => Math.max(1, Math.min(N - 1, Math.round(v))) - 1;
+      const f = { o: mode, r: k(y), c: k(x) };
       f.ok = canWall(s, f.o, f.r, f.c);
       return f;
     }
-    const same = (a, b) => a && b && a.o === b.o && a.r === b.r && a.c === b.c;
-
-    board.addEventListener('pointermove', e => {
-      if (mode !== 'wall' || !mine() || e.pointerType === 'touch') return;
-      const f = nearest(e);
-      if (!same(f, ghost)) { ghost = f; draw(); }
-    });
-    board.addEventListener('pointerleave', () => { if (mode === 'wall' && ghost) { ghost = null; draw(); } });
-    board.addEventListener('pointerup', e => {
-      if (mode !== 'wall' || !mine()) return;
-      const f = nearest(e);
-      if (!f) return;
-      // 손가락은 한 번 눌러 보여 주고, 같은 곳을 다시 누르면 세움
-      if (e.pointerType === 'touch' && !same(f, ghost)) { ghost = f; draw(); return; }
+    let lastP = null, touchUI = false;
+    const coarse = matchMedia('(pointer: coarse)');   // 손가락 화면
+    function place(f) {
       if (f.ok) turn({ t: 'w', o: f.o, r: f.r, c: f.c });
       else $('note').textContent = '여기는 못 세워요 (길이 완전히 막히거나 겹쳐요)';
-    });
+    }   // 마지막 손가락 · 마우스 자리 (방향을 바꾸면 그 자리에서 다시 보여 줌)
+    function rotate() {
+      if (!walling() || !mine()) return;
+      mode = mode === 'h' ? 'v' : 'h';
+      ghost = lastP ? nearest(lastP.xu, lastP.yu) : null;
+      draw();
+    }
+    const same = (a, b) => a && b && a.o === b.o && a.r === b.r && a.c === b.c;
+
+    // 3D 판에서 온 누르기: move = 칸, hover · wall = 칸 단위 좌표
+    function pick(kind, p, e) {
+      if (!mine()) return;
+      if (kind === 'move') return turn({ t: 'm', r: p[0], c: p[1] });
+      if (kind === 'rotate') return rotate();
+      if (!walling()) return;
+      lastP = p;
+      const f = p && nearest(p.xu, p.yu);
+      touchUI = e?.pointerType === 'touch';
+      if (kind === 'hover') { if (!same(f, ghost) && (f || ghost)) { ghost = f; draw(); } return; }
+      if (!f) return;
+      // 손가락: 눌러서(끌어서) 자리를 보여 주고, 아래 ✅ 버튼으로 세움
+      if (touchUI) { ghost = f; draw(); return; }
+      place(f);
+    }
 
     // 기권: 한 번 누르면 "정말?", 3초 안에 한 번 더 누르면 기권
     let sureT = 0;
     $('giveup').onclick = () => {
       const g = $('giveup');
-      if (net && s && s.players[seat]?.out) { net.quit(); show('start'); return; }   // 기권한 뒤엔 나가기
+      if (online() && s && s.players[seat]?.out) { net.quit(); show('start'); return; }   // 기권한 뒤엔 나가기
       if (!g.classList.contains('sure')) {
         g.classList.add('sure'); g.textContent = '정말 기권?';
         clearTimeout(sureT); sureT = setTimeout(() => { g.classList.remove('sure'); draw(); }, 3000);
         return;
       }
       clearTimeout(sureT); g.classList.remove('sure');
-      if (net) { net.resign(); return; }
-      s = leave(s, s.turn); mode = 'move'; ghost = null;
+      if (online()) { net.resign(); return; }
+      clearTimeout(aiT);
+      s = leave(s, seat); mode = 'move'; ghost = null;
       draw();
       if (s.winner >= 0) win();
     };
     $('mMove').onclick = () => { mode = 'move'; ghost = null; draw(); };
-    $('mWall').onclick = () => { mode = 'wall'; ghost = null; draw(); };
+    const wallMode = o => () => { mode = o; ghost = lastP ? nearest(lastP.xu, lastP.yu) : null; draw(); };
+    $('pRot').onclick = () => rotate();
+    $('pNo').onclick = () => { mode = 'move'; ghost = null; draw(); };
+    $('pOk').onclick = () => { if (ghost && mine()) place(ghost); };
+    $('mH').onclick = wallMode('h');
+    $('mV').onclick = wallMode('v');
+    addEventListener('keydown', e => { if (e.key === 'r' || e.key === 'R' || e.key === 'ㄱ') rotate(); });
     document.querySelectorAll('#start button[data-n]').forEach(b => b.onclick = () => seek(+b.dataset.n));
-    $('again').onclick = () => seek(s.n);
-    $('home').onclick = () => { net?.quit(); show('start'); };
+    $('again').onclick = () => (solo ? startSolo() : seek(s.n));
+    $('home').onclick = () => { if (!solo) net?.quit(); solo = false; clearTimeout(aiT); show('start'); };
+    $('solo').onclick = startSolo;
     $('cancel').onclick = () => { endWatch(); net?.unlive(); net?.quit(); show('start'); };
     $('watch').onclick = () => { const g = lives.find(x => x.state.winner < 0); if (g) watch(g.key); };
     $('backWait').onclick = () => { endWatch(); show('wait'); };
@@ -341,8 +355,6 @@
       $('copy').textContent = '✅ 복사했어요';
       setTimeout(() => { $('copy').textContent = '🔗 주소 복사'; }, 1500);
     };
-    addEventListener('resize', () => { size(); draw(); });
-    size();
   </script>
 </body>
 </html>
