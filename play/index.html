@@ -64,12 +64,21 @@
       -webkit-mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); }
     #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
+    /* 내 남은 울타리: 벽돌을 줄 세워 보여 줌 (쓴 건 빈 칸) */
+    #stock { display: flex; align-items: center; gap: 10px; padding: 6px 14px; border: 3px solid var(--ink); border-radius: 999px; background: #fff; box-shadow: 3px 3px 0 var(--ink); font-weight: 800; font-size: 16px; }
+    #stock[hidden] { display: none; }
+    #stock .bricks { display: flex; gap: 4px; }
+    #stock .bricks i { width: 12px; height: 22px; border-radius: 3px; background: #2b3a67; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); }
+    #stock .bricks i.used { background: transparent; border: 2px dashed #c9b9a5; box-shadow: none; }
+    #stock b { font-size: 24px; color: #2b3a67; min-width: 1.2em; text-align: center; }
+    #stock.zero b { color: #d12; }
+    #stock.bump b { animation: pop .35s cubic-bezier(.3,1.6,.5,1); }
     #tools { display: flex; gap: 8px; padding: 0 8px; }
     #tools button { white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
     #tools .bar { display: inline-block; width: 20px; height: 6px; border-radius: 2px; background: #2b3a67; }
     #tools .bar.v { width: 6px; height: 20px; }
     #tools button.on .bar { background: #fff; }
-    @media (max-width: 480px) { #tools button { padding: 10px 11px !important; font-size: 16px !important; gap: 5px; } }
+    @media (max-width: 480px) { #tools { gap: 6px; } #tools button { padding: 9px 8px !important; font-size: 15px !important; gap: 4px; border-radius: 13px !important; box-shadow: 3px 3px 0 var(--ink) !important; } #tools .bar { width: 15px; } #tools .bar.v { width: 5px; height: 16px; } #stock { gap: 7px; padding: 5px 12px; font-size: 14px; } #stock .bricks { gap: 3px; } #stock .bricks i { width: 10px; height: 19px; } }
     #backWait { display: none; padding: 8px 16px; border: 3px solid var(--ink); border-radius: 999px; background: #fff; font-size: 15px; font-weight: 800; box-shadow: 3px 3px 0 var(--ink); }
     body.watching #backWait { display: block; }
     body.watching #tools { display: none; }
@@ -107,7 +116,7 @@
     <h2>도토리 <span>길막기</span></h2>
     <p class="sub">먼저 온 순서대로 친구랑 매칭</p>
     <div class="count">
-      <button id="solo" class="solo">1명<small>vs 🤖 고수</small></button>
+      <button id="solo" class="solo">1명<small>vs 🤖 초고수</small></button>
       <button data-n="2" data-on="1">2명<small>울타리 10개씩</small></button>
       <button data-n="3" data-on="1" class="three">3명<small>+ 🤖 컴퓨터</small></button>
       <button data-n="4" data-on="1" class="four">4명<small>울타리 5개씩</small></button>
@@ -129,11 +138,12 @@
     <div id="turn"></div>
     <div id="who"></div>
     <div id="stage"><canvas id="cv"></canvas></div>
+    <div id="stock"></div>
     <div id="tools">
       <button id="mMove" class="on">🐾 이동</button>
-      <button id="mH" title="가로 울타리 (R · 오른쪽 클릭: 돌리기)"><i class="bar"></i>가로</button>
-      <button id="mV" title="세로 울타리 (R · 오른쪽 클릭: 돌리기)"><i class="bar v"></i>세로</button>
-      <button id="giveup">🏳️ 기권</button>
+      <button id="mH" title="가로 울타리 (R · 오른쪽 클릭: 돌리기)"><i class="bar"></i>가로 놓기</button>
+      <button id="mV" title="세로 울타리 (R · 오른쪽 클릭: 돌리기)"><i class="bar v"></i>세로 놓기</button>
+      <button id="giveup" title="기권">🏳️ 기권</button>
     </div>
     <div id="place"><button id="pNo">✕</button><button id="pRot">🔄 방향</button><button id="pOk">✅ 여기 세우기</button></div>
     <div id="note"></div>
@@ -147,13 +157,13 @@
     import { createBoard3D } from './board3d.js';
 
     const $ = id => document.getElementById(id);
-    const name = i => (s?.players[i]?.bot ? (s.solo ? '고수' : '컴퓨터') : '다람쥐' + (i + 1));
+    const name = i => (s?.players[i]?.bot ? (s.solo ? '초고수' : '컴퓨터') : '다람쥐' + (i + 1));
     const face = p => (p.bot ? '🤖' : '🐿️');
     let s = null, mode = 'move', ghost = null;
     let net = null, seat = -1;           // 온라인이면 net = online.js, seat = 내 자리
 
     const b3 = createBoard3D($('cv'), pick);
-    const fresh = () => b3.fresh();   // 새 판: 비교할 이전 판 없음 (점프 · 벽 떨어지기 안 함)
+    const fresh = () => { shown = -1; b3.fresh(); };   // 새 판: 비교할 이전 판 없음 (점프 · 벽 떨어지기 안 함)
     function show(id) {
       for (const el of document.querySelectorAll('.screen')) el.classList.toggle('on', el.id === id);
       b3.active(id === 'game');
@@ -162,7 +172,7 @@
 
     // 온라인: 줄 서기 → 다 차면 게임
     async function seek(n) {
-      solo = false; clearTimeout(aiT);
+      solo = false; clearTimeout(aiT); ask++;
       show('wait'); $('err').textContent = ''; seats(1, n);
       if (!net) {
         net = await import('./online.js');
@@ -172,7 +182,7 @@
           onStart: info => { if (solo) return; endWatch(); net.unlive(); seat = info.seat; s = null; fresh(); show('game'); },
           onState: st => {
             if (watching || solo) return;
-            if (!s || s.turn !== st.turn) { mode = 'move'; ghost = null; }
+            if (!s || s.turn !== st.turn) { mode = 'move'; ghost = lastP = null; }
             const won = st.winner >= 0 && (!s || s.winner < 0);
             s = st; draw();
             if (won) win();
@@ -192,7 +202,7 @@
     // 구경: 판을 크게 보여 주기만 하고 손댈 수 없음. 그 판이 끝나면 다음 판으로, 없으면 기다리는 화면으로
     let lives = [], watching = null, queue = '', nextT = 0;
     function watch(key) {
-      watching = key; seat = -1; mode = 'move'; ghost = null; fresh();
+      watching = key; seat = -1; mode = 'move'; ghost = lastP = null; fresh();
       document.body.classList.add('watching');
       show('game'); follow();
     }
@@ -225,6 +235,7 @@
       const who = i => `<span style="color:${s.players[i].color}">${i === seat ? '나' : name(i)}</span>`;
       $('turn').innerHTML = watching ? `👀 구경 중 · ${who(s.turn)} 차례` : seat >= 0 && s.turn === seat ? `<span style="color:${now.color}">내 차례!</span>` : `${who(s.turn)} 차례`;
       $('who').innerHTML = s.players.map((p, i) => `<div class="${i === s.turn ? 'now' : ''}${p.out ? ' out' : ''}"><i style="background:${p.color}">${face(p)}</i>${i === seat ? '나' : name(i)} · 🪵${p.walls}</div>`).join('');
+      stock();
       $('mMove').classList.toggle('on', mode === 'move');
       $('mH').classList.toggle('on', mode === 'h');
       $('mV').classList.toggle('on', mode === 'v');
@@ -235,43 +246,65 @@
       $('pOk').textContent = ghost && !ghost.ok ? '여기는 못 세워요' : '✅ 여기 세우기';
       const gone = online() && s.players[seat]?.out;
       const gb = $('giveup');
-      if (!gb.classList.contains('sure')) gb.textContent = gone ? '🚪 나가기' : '🏳️ 기권';
+      if (!gb.classList.contains('sure')) gb.textContent = gone ? (narrow.matches ? '🚪' : '🚪 나가기') : (narrow.matches ? '🏳️' : '🏳️ 기권');
       gb.disabled = s.winner >= 0;
       if (watching) return;
-      $('note').textContent = gone && s.winner < 0 ? '기권했어요 · 구경 중' : !mine() && s.winner < 0 ? (s.solo ? '🤖 고수가 생각 중…' : '기다리는 중…') : walling() ? `🪵 ${now.walls}개 남음 · ` + (coarse.matches ? '판을 눌러 자리를 고르고 ✅' : '세울 곳을 눌러요 (R · 오른쪽 클릭: 방향 바꾸기)') : '';
+      $('note').textContent = gone && s.winner < 0 ? '기권했어요 · 구경 중' : !mine() && s.winner < 0 ? (s.solo ? '🤖 초고수가 생각 중…' : '기다리는 중…') : walling() ? (coarse.matches ? '판을 눌러 자리를 고르고 ✅' : '세울 곳을 눌러요 (R · 오른쪽 클릭: 방향 바꾸기)') : '';
+    }
+
+    // 내 울타리 남은 수: 처음 받은 만큼 벽돌을 그리고, 쓴 만큼 빈 칸
+    let shown = -1;
+    function stock() {
+      const me = s.players[seat], el = $('stock');
+      el.hidden = !me || !!watching;
+      if (!me) return;
+      const total = s.players.length > 2 ? 5 : 10;
+      el.innerHTML = `내 울타리 <span class="bricks">${Array.from({ length: total }, (_, i) => `<i class="${i < me.walls ? '' : 'used'}"></i>`).join('')}</span><b>${me.walls}</b>`;
+      el.classList.toggle('zero', me.walls <= 0);
+      if (shown >= 0 && me.walls !== shown) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+      shown = me.walls;
     }
 
     function turn(a) {
       if (!mine()) return;
-      if (online()) { net.act(a); mode = 'move'; ghost = null; return; }   // 판은 서버에서 돌아오면 그림
+      if (online()) { net.act(a); mode = 'move'; ghost = lastP = null; return; }   // 판은 서버에서 돌아오면 그림
       const t = play(s, a);
       if (!t) return;
-      s = t; mode = 'move'; ghost = null;
+      s = t; mode = 'move'; ghost = lastP = null;
       draw();
       if (s.winner >= 0) win(); else think();
     }
 
-    // 1인 플레이: 나(아래) vs 고수 컴퓨터(위). 판은 이 브라우저에서만 돈다 (서버 안 씀)
+    // 1인 플레이: 나(아래) vs 초고수 컴퓨터(위). 판은 이 브라우저에서만 돈다 (서버 안 씀)
     let solo = false, aiT = 0, trail = [];   // trail: 고수가 최근에 서 있던 칸 (왔다갔다 방지)
     function startSolo() {
-      solo = true; endWatch(); clearTimeout(aiT); seat = 0; mode = 'move'; ghost = null;
+      solo = true; endWatch(); clearTimeout(aiT); ask++; seat = 0; mode = 'move'; ghost = lastP = null;
       s = newGame(2); s.solo = true; trail = [];
       Object.assign(s.players[1], { bot: true, color: BOT_COLOR });
       fresh(); show('game'); draw();
       think();   // 제비뽑기로 고수가 먼저면 바로 생각
     }
+    // 초고수는 따로 일하는 일꾼(worker)에서 생각함: 생각하는 동안에도 판이 움직임. 일꾼을 못 쓰는 브라우저면 그냥 여기서
+    let ask = 0, brain = null;
+    try { brain = new Worker(new URL('./ai-worker.js', import.meta.url), { type: 'module' }); } catch { brain = null; }
+    const THINK = 1500;   // 생각 시간 (ms)
     function think() {
-      clearTimeout(aiT);
+      clearTimeout(aiT); ask++;
       if (!solo || !s || s.winner >= 0 || !s.players[s.turn].bot) return;
-      aiT = setTimeout(() => {   // 내 다람쥐가 다 뛴 뒤에 생각 시작
-        if (!solo || !s || s.winner >= 0) return;
-        const b = s.players[s.turn];
-        const t = play(s, expertMove(s, 900, trail)) || play(s, botMove(s));
-        trail = [...trail, b.r + ',' + b.c].slice(-4);
-        if (!t) return;
-        s = t; draw();
-        if (s.winner >= 0) win();
-      }, 550);
+      const id = ask, t0 = performance.now(), b = s.players[s.turn];
+      const apply = a => {
+        if (id !== ask || !solo || !s || s.winner >= 0 || !s.players[s.turn].bot) return;   // 그사이 새 판 · 기권
+        aiT = setTimeout(() => {   // 내 다람쥐가 다 뛴 뒤에 둠
+          if (id !== ask) return;
+          const t = (a && play(s, a)) || play(s, botMove(s));
+          trail = [...trail, b.r + ',' + b.c].slice(-4);
+          if (!t) return;
+          s = t; draw();
+          if (s.winner >= 0) win();
+        }, Math.max(0, 550 - (performance.now() - t0)));
+      };
+      if (brain) { brain.onmessage = e => { if (e.data.id === id) apply(e.data.a); }; brain.postMessage({ id, s, ms: THINK, trail }); }
+      else aiT = setTimeout(() => apply(expertMove(s, 900, trail)), 550);
     }
 
     function win() {
@@ -290,6 +323,7 @@
     }
     let lastP = null, touchUI = false;
     const coarse = matchMedia('(pointer: coarse)');   // 손가락 화면
+    const narrow = matchMedia('(max-width: 480px)');   // 좁은 화면: 기권 버튼은 깃발만
     function place(f) {
       if (f.ok) turn({ t: 'w', o: f.o, r: f.r, c: f.c });
       else $('note').textContent = '여기는 못 세워요 (길이 완전히 막히거나 겹쳐요)';
@@ -324,28 +358,28 @@
       const g = $('giveup');
       if (online() && s && s.players[seat]?.out) { net.quit(); show('start'); return; }   // 기권한 뒤엔 나가기
       if (!g.classList.contains('sure')) {
-        g.classList.add('sure'); g.textContent = '정말 기권?';
+        g.classList.add('sure'); g.textContent = narrow.matches ? '정말?' : '정말 기권?';
         clearTimeout(sureT); sureT = setTimeout(() => { g.classList.remove('sure'); draw(); }, 3000);
         return;
       }
       clearTimeout(sureT); g.classList.remove('sure');
       if (online()) { net.resign(); return; }
-      clearTimeout(aiT);
-      s = leave(s, seat); mode = 'move'; ghost = null;
+      clearTimeout(aiT); ask++;
+      s = leave(s, seat); mode = 'move'; ghost = lastP = null;
       draw();
       if (s.winner >= 0) win();
     };
-    $('mMove').onclick = () => { mode = 'move'; ghost = null; draw(); };
-    const wallMode = o => () => { mode = o; ghost = lastP ? nearest(lastP.xu, lastP.yu) : null; draw(); };
+    $('mMove').onclick = () => { mode = 'move'; ghost = lastP = null; draw(); };
+    const wallMode = o => () => { mode = o; ghost = lastP = null; draw(); };   // 새로 고를 때는 늘 빈 판에서 (지난 자리 안 남김)
     $('pRot').onclick = () => rotate();
-    $('pNo').onclick = () => { mode = 'move'; ghost = null; draw(); };
+    $('pNo').onclick = () => { mode = 'move'; ghost = lastP = null; draw(); };
     $('pOk').onclick = () => { if (ghost && mine()) place(ghost); };
     $('mH').onclick = wallMode('h');
     $('mV').onclick = wallMode('v');
     addEventListener('keydown', e => { if (e.key === 'r' || e.key === 'R' || e.key === 'ㄱ') rotate(); });
     document.querySelectorAll('#start button[data-n]').forEach(b => b.onclick = () => seek(+b.dataset.n));
     $('again').onclick = () => (solo ? startSolo() : seek(s.n));
-    $('home').onclick = () => { if (!solo) net?.quit(); solo = false; clearTimeout(aiT); show('start'); };
+    $('home').onclick = () => { if (!solo) net?.quit(); solo = false; clearTimeout(aiT); ask++; show('start'); };
     $('solo').onclick = startSolo;
     $('cancel').onclick = () => { endWatch(); net?.unlive(); net?.quit(); show('start'); };
     $('watch').onclick = () => { const g = lives.find(x => x.state.winner < 0); if (g) watch(g.key); };
